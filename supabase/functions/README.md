@@ -5,8 +5,8 @@ canonical source for their deployed functions in project `ohhixakjamjocgmatbha`.
 They preserve production behavior absent from the older Netlify application.
 Do not regenerate these bundles from an older checkout or a cached chat artifact.
 
-Ingestion uses adsb.fi `/api/v2/icao/`: batches of 75 aircraft, at least 1,100 ms
-between requests, and a 30-second scheduled cycle. Stored observations and the
+Ingestion queries adsb.fi `/api/v2/icao/` in batches of up to 1,000 unique aircraft,
+with at least 1,100 ms between request starts and a 15-second scheduled cycle. Stored observations and the
 active flight trail remain available during feed gaps. `source_ok` continues to
 report freshness separately. The parser still rejects stale upstream samples.
 
@@ -32,6 +32,12 @@ Release on November 4, 2026: ingestion v14, app v12, API v10, mobile API v6.
 The previous provider's ingestion/health logs were deleted at the owner's
 request. Flight coordinates were retained with neutral historical source tags.
 Provider attribution links to https://adsb.fi/ and its published terms.
+
+On November 30, 2026, ingestion v19 shipped from commit `f6f0b69`.
+The deployed source matched the prepared payload. The scheduled poll at
+23:46:46 UTC succeeded with source `adsbfi`, checked 1,111 aircraft in two
+provider batches (1,000 and 111), and stored 19 positions. The scheduler
+remained active at 15 seconds.
 
 This repository and release process prevent accidental provider regressions;
 an administrator can still bypass the process by deploying unrelated code.
