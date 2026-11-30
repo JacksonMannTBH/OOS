@@ -697,7 +697,7 @@ var ALL_STATES = [
   { id: "wisconsin", code: "WI", label: "Wisconsin", centerLat: 44.6, centerLon: -89.8 },
   { id: "wyoming", code: "WY", label: "Wyoming", centerLat: 43, centerLon: -107.6 }
 ];
-var APP_STATES = ALL_STATES.filter((state) => state.code === "WA" || state.code === "CA" || state.code === "TX");
+var APP_STATES = ALL_STATES;
 var SUPPORTED_STATE_CODES = APP_STATES.map((state) => state.code);
 var DEFAULT_STATE_CODE = "WA";
 function isSupportedStateCode(value) {
@@ -2403,7 +2403,8 @@ async function ingestSnapshot(snapshot, workerId, options = {}) {
       priorityAircraftTails: []
     };
   }
-  const catalogData = await readCatalogKeyBatches(
+  const requestedTails = new Set(snapshot.aircraft.map(aircraft => aircraft.tail.toUpperCase()));
+  const catalogData = options.catalog ? options.catalog.filter(row => requestedTails.has(row.tail.toUpperCase())) : await readCatalogKeyBatches(
     snapshot.aircraft.map((aircraft) => aircraft.tail.toUpperCase()),
     (tails) => db.from("aircraft").select(
       "id,tail,icao24,home_state_code,operator,model,nickname,base,role,role_confidence,role_description,role_note"
@@ -2536,12 +2537,7 @@ async function ingestSnapshot(snapshot, workerId, options = {}) {
         observation_status: "unknown",
         consecutive_airborne: 0,
         consecutive_grounded: 0,
-        current_state_code: await resolveCurrentStateCode(
-          db,
-          aircraft.lat,
-          aircraft.lon,
-          catalogRow.home_state_code
-        ),
+        current_state_code: null,
         observed_at: aircraftObservedAt,
         last_seen_at: aircraftObservedAt,
         // An ambiguous provider sample breaks both transition intervals. It
@@ -2625,12 +2621,7 @@ async function ingestSnapshot(snapshot, workerId, options = {}) {
       observation_status: status,
       consecutive_airborne: consecutiveAirborne,
       consecutive_grounded: consecutiveGrounded,
-      current_state_code: await resolveCurrentStateCode(
-        db,
-        aircraft.lat,
-        aircraft.lon,
-        catalogRow.home_state_code
-      ),
+      current_state_code: null,
       observed_at: aircraftObservedAt,
       last_seen_at: aircraftObservedAt,
       last_grounded_at: lastGroundedAt,
@@ -2660,6 +2651,7 @@ async function ingestSnapshot(snapshot, workerId, options = {}) {
       });
     }
   }
+  await resolveAircraftStateRows(db, stateRows, catalogById);
   const finalizationRows = [...flightSessionsToFinalize].map(
     ([flightSessionId, finalState]) => ({
       flight_session_id: flightSessionId,
@@ -2839,17 +2831,25 @@ function estimateLandingTransitionAt(lastAirborneAt, firstGroundedAt) {
   const firstGroundedMs = parseTime(firstGroundedAt);
   return firstGroundedMs == null ? null : new Date(firstGroundedMs).toISOString();
 }
-async function resolveCurrentStateCode(db, latitude, longitude, fallbackStateCode) {
-  if (latitude == null || longitude == null) return null;
-  const { data, error } = await db.rpc("resolve_state_code", {
-    input_latitude: latitude,
-    input_longitude: longitude
-  });
-  if (error) {
-    console.warn("[ingest] state-code resolution failed:", error.message);
-    return fallbackStateCode;
+async function resolveAircraftStateRows(db, rows, catalog) {
+  const positioned = rows.filter((row) => typeof row.latitude === "number" && Number.isFinite(row.latitude) && typeof row.longitude === "number" && Number.isFinite(row.longitude));
+  for (const batch of catalogBatches(positioned)) {
+    for (const row of batch) row.current_state_code = catalog.get(String(row.aircraft_id))?.home_state_code ?? null;
+    const { data, error } = await db.rpc("resolve_aircraft_states_batch", { input_positions: batch.map((row) => ({
+      aircraft_id: row.aircraft_id,
+      latitude: row.latitude,
+      longitude: row.longitude
+    })) });
+    if (error) {
+      console.warn("[ingest] state-code batch resolution failed", error.message);
+      continue;
+    }
+    const resolved = new Map((data ?? []).map((row) => [row.aircraft_id, row.state_code]));
+    for (const row of batch) {
+      const state = resolved.get(String(row.aircraft_id));
+      if (typeof state === "string") row.current_state_code = state;
+    }
   }
-  return typeof data === "string" ? data : fallbackStateCode;
 }
 function isStaleOpenFlightSession(session, nowIso) {
   if (session?.closed_at) return true;
@@ -3118,7 +3118,7 @@ function encodeLiveState(update) {
   const count = Math.ceil(data.length / CHUNK_CHARS);
   if (count > MAX_CHUNKS) throw new Error("Live state exceeds broadcast limit");
   return Array.from({ length: count }, (_, index) => ({
-    version: 1,
+    version: update.version,
     state: update.state,
     revision: update.revision,
     index,
@@ -3127,26 +3127,171 @@ function encodeLiveState(update) {
   }));
 }
 
-// lib/live-data-server.ts
-async function getLiveState(state) {
-  const revision = Date.now();
-  const snapshot = await getDatabaseSnapshot(state);
-  const entries = await Promise.all(snapshot.aircraft.filter((a) => a.airborne || a.last_known_airborne).map(async (a) => {
-    const track = await getCurrentFlightTrack(a.tail, revision);
-    return [a.tail, (track?.points ?? []).map(({ lat, lon, ts }) => ({ lat, lon, ts }))];
+// lib/map-with-concurrency.ts
+async function mapWithConcurrency(items, concurrency, map) {
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new RangeError("Concurrency must be a positive integer");
+  }
+  const results = new Array(items.length);
+  let next = 0;
+  let failed = false;
+  let firstError;
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = await map(items[index], index);
+      } catch (error) {
+        if (!failed) firstError = error;
+        failed = true;
+      }
+    }
   }));
-  return { version: 1, state, revision, snapshot, trails: Object.fromEntries(entries) };
+  if (failed) throw firstError;
+  return results;
+}
+
+// lib/live-data-server.ts
+function buildDatabaseSnapshot(data, ingestion, snapshotReadAt = Date.now()) {
+
+  let fetchedAt = parseTime(ingestion?.finished_at) ?? 0;
+  const aircraft = (data ?? []).map((row) => {
+    const observedAt = parseTime(row.observed_at);
+    const lastSeenAt = parseTime(row.last_seen_at);
+    if (observedAt != null) fetchedAt = Math.max(fetchedAt, observedAt);
+    const hasCurrentObservation = observedAt != null;
+    const status = row.observation_status;
+    const airborne = hasCurrentObservation && (status === "airborne" || status === "airborne_candidate" || status === "landing_candidate");
+    const hasDisplayObservation = hasCurrentObservation;
+    const takeoffAt = parseTime(row.detected_takeoff_at);
+    const takeoffConfidence = row.takeoff_confidence ?? null;
+    const elapsedStart = takeoffAt != null && (takeoffConfidence === "medium" || takeoffConfidence === "high") ? takeoffAt : null;
+    return {
+      tail: String(row.tail),
+      icao24: String(row.icao24),
+      operator: String(row.operator),
+      model: String(row.model),
+      nickname: row.nickname ? String(row.nickname) : null,
+      roleDescription: String(row.role_description ?? "\u2014"),
+      base: String(row.base),
+      role: row.role,
+      roleConfidence: row.role_confidence,
+      roleNote: row.role_note ? String(row.role_note) : void 0,
+      observed: hasCurrentObservation,
+      observed_at: observedAt != null ? new Date(observedAt).toISOString() : null,
+      position_observed_at: observedAt != null ? new Date(observedAt).toISOString() : null,
+      airborne,
+      last_known_airborne: false,
+      observation_status: hasCurrentObservation ? status ?? "unknown" : "unknown",
+      home_state_code: String(row.home_state_code),
+      current_state_code: hasCurrentObservation && row.current_state_code ? String(row.current_state_code) : null,
+      flight_session_id: hasCurrentObservation && row.flight_session_id ? String(row.flight_session_id) : null,
+      tracking_started_at: hasCurrentObservation && row.tracking_started_at ? String(row.tracking_started_at) : null,
+      detected_takeoff_at: hasCurrentObservation && row.detected_takeoff_at ? String(row.detected_takeoff_at) : null,
+      takeoff_confidence: hasCurrentObservation ? takeoffConfidence : null,
+      as_of: snapshotReadAt,
+      starting_fuel_estimate_gal: finiteNumber(
+        row.starting_fuel_estimate_gal
+      ),
+      usable_fuel_gallons: finiteNumber(row.usable_fuel_gallons),
+      nominal_endurance_min: finiteNumber(row.nominal_endurance_min),
+      low_burn_gph: finiteNumber(row.low_burn_gph),
+      high_burn_gph: finiteNumber(row.high_burn_gph),
+      reserve_min: finiteNumber(row.reserve_min),
+      lat: hasDisplayObservation ? finiteNumber(row.latitude) : void 0,
+      lon: hasDisplayObservation ? finiteNumber(row.longitude) : void 0,
+      altitude_ft: hasDisplayObservation ? finiteNumber(row.altitude_ft) : void 0,
+      ground_speed_kt: hasDisplayObservation ? finiteNumber(row.ground_speed_kt) : void 0,
+      heading: hasDisplayObservation ? finiteNumber(row.heading_deg) : void 0,
+      squawk: hasCurrentObservation && row.squawk ? String(row.squawk) : null,
+      time_aloft_min: airborne && elapsedStart != null ? Math.max(0, Math.floor((snapshotReadAt - elapsedStart) / 6e4)) : void 0,
+      last_seen_min: lastSeenAt ? Math.max(0, Math.floor((snapshotReadAt - lastSeenAt) / 6e4)) : null
+    };
+  });
+  return {
+    fetched_at: fetchedAt || snapshotReadAt,
+    source: inferSnapshotSource(data, ingestion?.source),
+    source_ok: fetchedAt > 0 && snapshotReadAt - fetchedAt < CURRENT_OBSERVATION_MAX_AGE_MS,
+    aircraft,
+    live_seen_count: aircraft.filter((row) => row.observed).length
+  };
+}
+const LIVE_STATE_CONCURRENCY = 4;
+async function readLiveSnapshots(state) {
+  const db = getSupabaseAdmin();
+  const [rows, runs] = await Promise.all([
+    readAllCatalogPages((from, to) => {
+      const query = db.from("aircraft_live_public").select("*").order("tail").range(from, to);
+      return state ? query.eq("home_state_code", state) : query.in("home_state_code", SUPPORTED_STATE_CODES);
+    }, "Live aircraft read failed"),
+    db.from("ingestion_runs").select("finished_at,source").in("status", ["succeeded", "partial"]).not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(2)
+  ]);
+  if (runs.error) throw new Error(`Live revision read failed: ${runs.error.message}`);
+  const revision = Date.now();
+  const latest = runs.data?.[0] ?? null;
+  const cursor = latest ? Date.parse(latest.finished_at) : 0;
+  const baseCursor = runs.data?.[1] ? Date.parse(runs.data[1].finished_at) : 0;
+  if (!Number.isFinite(cursor) || !Number.isFinite(baseCursor)) throw new Error("Invalid live revision");
+  const grouped = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const code = String(row.home_state_code);
+    if (!grouped.has(code)) grouped.set(code, []);
+    grouped.get(code).push(row);
+  }
+  const snapshots = /* @__PURE__ */ new Map();
+  for (const code of state ? [state] : SUPPORTED_STATE_CODES) {
+    snapshots.set(code, buildDatabaseSnapshot(grouped.get(code) ?? [], latest, revision));
+  }
+  return { revision, cursor, baseCursor, snapshots };
+}
+function liveSessions(snapshot) {
+  return Object.fromEntries(snapshot.aircraft.filter((a) => (a.airborne || a.last_known_airborne) && a.flight_session_id).map((a) => [a.tail, a.flight_session_id]));
+}
+async function readLiveTrails(sessions, through, after) {
+  const trails = Object.fromEntries(Object.keys(sessions).map((tail) => [tail, []]));
+  const tailsBySession = new Map(Object.entries(sessions).map(([tail, id]) => [id, tail]));
+  for (const batch of catalogBatches([...tailsBySession.keys()])) {
+    const points = await readAllCatalogPages((from, to) => {
+      const query = getSupabaseAdmin().from("aircraft_positions").select("id,flight_session_id,latitude,longitude,observed_at,created_at").in("flight_session_id", batch).lte("created_at", new Date(through).toISOString()).order("created_at").order("id").range(from, to);
+      return after === void 0 ? query : query.gte("created_at", new Date(after).toISOString());
+    }, "Live trail read failed");
+    for (const point of points) {
+      const tail = tailsBySession.get(String(point.flight_session_id));
+      const lat = Number(point.latitude), lon = Number(point.longitude);
+      const ts = Math.floor(Date.parse(point.observed_at) / 1e3);
+      if (tail && Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(ts)) trails[tail].push({ lat, lon, ts });
+    }
+  }
+  for (const tail of Object.keys(trails)) trails[tail].sort((a, b) => a.ts - b.ts);
+  return trails;
+}
+async function getLiveState(state) {
+  const { revision, cursor, snapshots } = await readLiveSnapshots(state);
+  const snapshot = snapshots.get(state);
+  const sessions = liveSessions(snapshot);
+  const trails = await readLiveTrails(sessions, revision);
+  return { version: 1, state, revision, cursor, snapshot, sessions, trails };
 }
 async function broadcastLiveStates(sourceUnavailable = false) {
   const url = readServerEnv("SUPABASE_URL");
   const key = readServerEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) throw new Error("Live backend is not configured");
-  await Promise.all(SUPPORTED_STATE_CODES.map(async (state) => {
-    const update = await getLiveState(state);
-    if (sourceUnavailable) update.snapshot = {
-      ...update.snapshot,
-      source_ok: false,
-      source_error: "Aircraft feed is temporarily unavailable."
+  const { revision, cursor, baseCursor, snapshots } = await readLiveSnapshots();
+  const sessionsByState = new Map([...snapshots].map(([state, snapshot]) => [state, liveSessions(snapshot)]));
+  const allSessions = Object.assign({}, ...sessionsByState.values());
+  const newPoints = await readLiveTrails(allSessions, revision, baseCursor);
+  await mapWithConcurrency(SUPPORTED_STATE_CODES, LIVE_STATE_CONCURRENCY, async (state) => {
+    const snapshot = snapshots.get(state);
+    const sessions = sessionsByState.get(state);
+    const update = {
+      version: 2,
+      state,
+      revision,
+      cursor,
+      baseCursor,
+      sessions,
+      snapshot: sourceUnavailable ? { ...snapshot, source_ok: false, source_error: "Aircraft feed is temporarily unavailable." } : snapshot,
+      trails: Object.fromEntries(Object.keys(sessions).map((tail) => [tail, newPoints[tail] ?? []]))
     };
     const frames = encodeLiveState(update);
     for (let offset = 0; offset < frames.length; offset += 4) {
@@ -3163,7 +3308,7 @@ async function broadcastLiveStates(sourceUnavailable = false) {
       });
       if (!response.ok) throw new Error(`Live broadcast failed (${response.status})`);
     }
-  }));
+  });
 }
 
 // cloud-backend/src/ingest.ts
@@ -3194,10 +3339,9 @@ runtime.serve(async (request) => {
     }).select("id").single();
     if (run.error) throw new Error(run.error.message);
     runId = run.data.id;
-    const result = await db.from("aircraft_catalog_public").select("*").in("home_state_code", SUPPORTED_STATE_CODES).order("tail").limit(1e3);
-    if (result.error) throw new Error(result.error.message);
-    if (!result.data.length || result.data.length >= 1e3) throw new Error("Unexpected supported-state catalog size");
-    const catalog = result.data.map((row) => ({
+    const rows = await readAllCatalogPages((from, to) => db.from("aircraft_catalog_public").select("*").in("home_state_code", SUPPORTED_STATE_CODES).order("tail").range(from, to), "Ingestion catalog read failed");
+    if (!rows.length) throw new Error("Supported-state catalog is empty");
+    const catalog = rows.map((row) => ({
       aircraft: {
         tail: row.tail,
         hex: row.icao24,
@@ -3218,7 +3362,7 @@ runtime.serve(async (request) => {
       reserveMin: row.reserve_min
     }));
     const snapshot = await fetchAdsbFiSnapshot(catalog);
-    const summary = await ingestSnapshot(snapshot, workerId, { catalogSeeded: true });
+    const summary = await ingestSnapshot(snapshot, workerId, { catalogSeeded: true, catalog: rows });
     const finished = (/* @__PURE__ */ new Date()).toISOString();
     const update = await db.from("ingestion_runs").update({
       status: "succeeded",
@@ -3267,4 +3411,3 @@ runtime.serve(async (request) => {
 @capacitor/core/dist/index.cjs.js:
   (*! Capacitor: https://capacitorjs.com/ - MIT License *)
 */
-
