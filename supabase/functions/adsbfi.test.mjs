@@ -74,28 +74,29 @@ const catalog = count => Array.from({ length: count }, (_, index) => ({
 test('live adapter uses bounded adsb.fi requests, spacing, and provider timestamps', async () => {
   const api = adapter();
   const calls = [];
-  const snapshot = await api.fetchSnapshot(catalog(151), async (url, options) => {
+  const fleet = catalog(1111);
+  const snapshot = await api.fetchSnapshot(fleet, async (url, options) => {
     const parsed = new URL(url);
     assert.equal(parsed.origin, 'https://opendata.adsb.fi');
     assert.equal(options.cache, 'no-store');
     const hexes = parsed.pathname.replace('/api/v2/icao/', '').split(',');
-    calls.push({ at: api.now(), count: hexes.length });
+    calls.push({ at: api.now(), hexes });
     return Response.json({ msg: 'No error', now: api.now(), ac: hexes.map(hex => ({
       hex, seen: 1, seen_pos: 2, lat: 47.5, lon: -122.3, alt_baro: 1200,
     })) });
   });
-  assert.deepEqual(calls.map(call => call.count), [75, 75, 1]);
+  assert.deepEqual(calls.map(call => call.hexes.length), [1000, 111]);
+  assert.deepEqual(calls.flatMap(call => call.hexes), fleet.map(entry => entry.aircraft.hex));
   assert.ok(calls[1].at - calls[0].at >= 1100);
-  assert.ok(calls[2].at - calls[1].at >= 1100);
   assert.equal(snapshot.source, 'adsbfi');
-  assert.equal(snapshot.live_seen_count, 151);
+  assert.equal(snapshot.live_seen_count, fleet.length);
   assert.equal(snapshot.aircraft[0].position_observed_at, new Date(calls[0].at - 2000).toISOString());
 });
 
 test('live adapter fails the full snapshot on an upstream error', async () => {
   const api = adapter();
   let calls = 0;
-  await assert.rejects(api.fetchSnapshot(catalog(76), async () => {
+  await assert.rejects(api.fetchSnapshot(catalog(1001), async () => {
     calls++;
     return calls === 1 ? Response.json({ now: api.now(), ac: [] }) : new Response('', { status: 429, headers: { 'Retry-After': '30' } });
   }), error => error.message === 'adsb.fi HTTP 429' && error.retryAfterMs === 30000);

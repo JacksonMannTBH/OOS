@@ -2992,13 +2992,14 @@ async function fetchAdsbFiSnapshot(catalog, fetcher = fetch) {
   }
   const observations = new Map();
   let previousRequestStartedAt = 0;
-  for (let offset = 0; offset < hexes.length; offset += 75) {
+  const maxAircraftPerRequest = 1000;
+  for (let offset = 0; offset < hexes.length; offset += maxAircraftPerRequest) {
     if (previousRequestStartedAt > 0) {
       const delay = 1100 - (Date.now() - previousRequestStartedAt);
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
     }
     previousRequestStartedAt = Date.now();
-    const batch = hexes.slice(offset, offset + 75);
+    const batch = hexes.slice(offset, offset + maxAircraftPerRequest);
     const response = await fetcher(`https://opendata.adsb.fi/api/v2/icao/${batch.join(",")}`, {
       headers: { Accept: "application/json", "User-Agent": "OutOfSight/adsb.fi-backend" },
       cache: "no-store",

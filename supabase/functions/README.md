@@ -5,8 +5,8 @@ canonical source for their deployed functions in project `ohhixakjamjocgmatbha`.
 They preserve production behavior absent from the older Netlify application.
 Do not regenerate these bundles from an older checkout or a cached chat artifact.
 
-Ingestion uses adsb.fi `/api/v2/icao/`: batches of 75 aircraft, at least 1,100 ms
-between requests, and a 30-second scheduled cycle. Stored observations and the
+Ingestion queries adsb.fi `/api/v2/icao/` in batches of up to 1,000 unique aircraft,
+with at least 1,100 ms between request starts and a 15-second scheduled cycle. Stored observations and the
 active flight trail remain available during feed gaps. `source_ok` continues to
 report freshness separately. The parser still rejects stale upstream samples.
 
