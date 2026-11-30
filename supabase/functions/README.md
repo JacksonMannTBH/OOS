@@ -33,5 +33,11 @@ The previous provider's ingestion/health logs were deleted at the owner's
 request. Flight coordinates were retained with neutral historical source tags.
 Provider attribution links to https://adsb.fi/ and its published terms.
 
+On November 30, 2026, ingestion v19 shipped from commit `f6f0b69`.
+The deployed source matched the prepared payload. The scheduled poll at
+23:46:46 UTC succeeded with source `adsbfi`, checked 1,111 aircraft in two
+provider batches (1,000 and 111), and stored 19 positions. The scheduler
+remained active at 15 seconds.
+
 This repository and release process prevent accidental provider regressions;
 an administrator can still bypass the process by deploying unrelated code.
