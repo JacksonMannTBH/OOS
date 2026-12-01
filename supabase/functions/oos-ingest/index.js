@@ -3273,6 +3273,29 @@ async function getLiveState(state) {
   const trails = await readLiveTrails(sessions, revision);
   return { version: 1, state, revision, cursor, snapshot, sessions, trails };
 }
+const LIVE_CHECKPOINT_KEY = "aircraft-broadcast-checkpoints-v1";
+// On a 15-second schedule this is normally the third tick, with room for jitter
+// before the installed receiver's 60-second silence watchdog.
+const QUIET_BROADCAST_DUE_MS = 38_000;
+async function liveSnapshotDigest(snapshot) {
+  const comparable = JSON.stringify(snapshot, (key, value) => {
+    if (key === "fetched_at" || key === "as_of" || key === "last_seen_min" || key === "time_aloft_min") return undefined;
+    return value;
+  });
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(comparable));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function planStateBroadcast(previous, digest, hasPoints, revision, cursor, baseCursor) {
+  // Bridge only cycles actually examined for this state. After a missed cycle,
+  // the ordinary national base cursor lets the client detect a real gap.
+  const continuous = previous && previous.checkedCursor >= baseCursor &&
+    previous.checkedCursor <= cursor && previous.sentCursor <= previous.checkedCursor &&
+    previous.sentAt <= revision;
+  return {
+    send: !continuous || previous.digest !== digest || hasPoints || revision - previous.sentAt >= QUIET_BROADCAST_DUE_MS,
+    baseCursor: continuous ? previous.sentCursor : baseCursor
+  };
+}
 async function broadcastLiveStates(sourceUnavailable = false) {
   const url = readServerEnv("SUPABASE_URL");
   const key = readServerEnv("SUPABASE_SERVICE_ROLE_KEY");
@@ -3281,35 +3304,67 @@ async function broadcastLiveStates(sourceUnavailable = false) {
   const sessionsByState = new Map([...snapshots].map(([state, snapshot]) => [state, liveSessions(snapshot)]));
   const allSessions = Object.assign({}, ...sessionsByState.values());
   const newPoints = await readLiveTrails(allSessions, revision, baseCursor);
-  await mapWithConcurrency(SUPPORTED_STATE_CODES, LIVE_STATE_CONCURRENCY, async (state) => {
-    const snapshot = snapshots.get(state);
-    const sessions = sessionsByState.get(state);
-    const update = {
-      version: 2,
-      state,
-      revision,
-      cursor,
-      baseCursor,
-      sessions,
-      snapshot: sourceUnavailable ? { ...snapshot, source_ok: false, source_error: "Aircraft feed is temporarily unavailable." } : snapshot,
-      trails: Object.fromEntries(Object.keys(sessions).map((tail) => [tail, newPoints[tail] ?? []]))
-    };
-    const frames = encodeLiveState(update);
-    for (let offset = 0; offset < frames.length; offset += 4) {
-      const response = await fetch(`${url}/realtime/v1/api/broadcast`, {
-        method: "POST",
-        signal: AbortSignal.timeout(5e3),
-        headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: frames.slice(offset, offset + 4).map((payload) => ({
-          topic: liveTopic(state),
-          event: "state",
-          private: true,
-          payload
-        })) })
-      });
-      if (!response.ok) throw new Error(`Live broadcast failed (${response.status})`);
-    }
-  });
+  const db = getSupabaseAdmin();
+  const saved = await db.from("runtime_cache").select("value").eq("key", LIVE_CHECKPOINT_KEY).maybeSingle();
+  if (saved.error) console.error("Live checkpoints unavailable:", saved.error.message);
+  const checkpoints = saved.data?.value ?? {};
+  const metrics = { states: 0, skipped: 0, frames: 0, unsuppressed_frames: 0, failed: 0 };
+  try {
+    await mapWithConcurrency(SUPPORTED_STATE_CODES, LIVE_STATE_CONCURRENCY, async (state) => {
+      const snapshot = snapshots.get(state);
+      const sessions = sessionsByState.get(state);
+      const update = {
+        version: 2,
+        state,
+        revision,
+        cursor,
+        baseCursor,
+        sessions,
+        snapshot: sourceUnavailable ? { ...snapshot, source_ok: false, source_error: "Aircraft feed is temporarily unavailable." } : snapshot,
+        trails: Object.fromEntries(Object.keys(sessions).map((tail) => [tail, newPoints[tail] ?? []]))
+      };
+      const digest = await liveSnapshotDigest(update.snapshot);
+      const previous = checkpoints[state];
+      const hasPoints = Object.values(update.trails).some(points => points.length > 0);
+      const plan = planStateBroadcast(previous, digest, hasPoints, revision, cursor, baseCursor);
+      const frames = encodeLiveState({ ...update, baseCursor: plan.baseCursor });
+      metrics.unsuppressed_frames += frames.length;
+      if (!plan.send) {
+        checkpoints[state] = { ...previous, checkedCursor: cursor };
+        metrics.skipped++;
+        return;
+      }
+      for (let offset = 0; offset < frames.length; offset += 4) {
+        const response = await fetch(`${url}/realtime/v1/api/broadcast`, {
+          method: "POST",
+          signal: AbortSignal.timeout(5e3),
+          headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: frames.slice(offset, offset + 4).map((payload) => ({
+            topic: liveTopic(state),
+            event: "state",
+            private: true,
+            payload
+          })) })
+        });
+        if (!response.ok) throw new Error(`Live broadcast failed (${response.status})`);
+        metrics.frames += Math.min(4, frames.length - offset);
+      }
+      checkpoints[state] = { digest, checkedCursor: cursor, sentCursor: cursor, sentAt: revision };
+      metrics.states++;
+    });
+  } catch (error) {
+    // All states have been attempted; failed states retain their last checkpoint.
+    metrics.failed = SUPPORTED_STATE_CODES.length - metrics.states - metrics.skipped;
+    console.error("Live state delivery failed:", error instanceof Error ? error.message : "unknown");
+  }
+  if (!saved.error) {
+    const write = await db.from("runtime_cache").upsert({
+      key: LIVE_CHECKPOINT_KEY, value: checkpoints, updated_at: new Date(revision).toISOString(),
+      expires_at: new Date(revision + 86400_000).toISOString()
+    });
+    if (write.error) console.error("Live checkpoint save failed:", write.error.message);
+  }
+  return metrics;
 }
 
 // cloud-backend/src/ingest.ts
@@ -3336,7 +3391,7 @@ runtime.serve(async (request) => {
       worker_id: workerId,
       source: "adsbfi",
       started_at: new Date(started).toISOString(),
-      metadata: { states: SUPPORTED_STATE_CODES, interval_seconds: 30 }
+      metadata: { states: SUPPORTED_STATE_CODES, interval_seconds: 15 }
     }).select("id").single();
     if (run.error) throw new Error(run.error.message);
     runId = run.data.id;
@@ -3365,6 +3420,7 @@ runtime.serve(async (request) => {
     const snapshot = await fetchAdsbFiSnapshot(catalog);
     const summary = await ingestSnapshot(snapshot, workerId, { catalogSeeded: true, catalog: rows });
     const finished = (/* @__PURE__ */ new Date()).toISOString();
+    const metadata = { states: SUPPORTED_STATE_CODES, interval_seconds: 15, duration_ms: Date.now() - started, by_state: summary.byState };
     const update = await db.from("ingestion_runs").update({
       status: "succeeded",
       finished_at: finished,
@@ -3372,11 +3428,13 @@ runtime.serve(async (request) => {
       tracked_aircraft_count: snapshot.aircraft.length,
       positions_inserted: summary.positionsInserted,
       takeoffs_created: summary.takeoffsCreated,
-      metadata: { states: SUPPORTED_STATE_CODES, interval_seconds: 30, duration_ms: Date.now() - started, by_state: summary.byState }
+      metadata
     }).eq("id", runId);
     if (update.error) throw new Error(update.error.message);
     try {
-      await broadcastLiveStates();
+      const broadcast = await broadcastLiveStates();
+      const measurement = await db.from("ingestion_runs").update({ metadata: { ...metadata, broadcast } }).eq("id", runId);
+      if (measurement.error) console.error("Live measurement save failed:", measurement.error.message);
     } catch (error) {
       console.error("Live broadcast failed:", error instanceof Error ? error.message : "unknown");
     }
@@ -3397,7 +3455,13 @@ runtime.serve(async (request) => {
     for (const write of writes) if (write.error) console.error("Failure log write:", write.error.message);
     console.error("adsb.fi ingestion failed:", message);
     try {
-      await broadcastLiveStates(true);
+      const broadcast = await broadcastLiveStates(true);
+      if (runId) {
+        const measurement = await db.from("ingestion_runs").update({
+          metadata: { states: SUPPORTED_STATE_CODES, interval_seconds: 15, broadcast }
+        }).eq("id", runId);
+        if (measurement.error) console.error("Live measurement save failed:", measurement.error.message);
+      }
     } catch (error2) {
       console.error("Live health broadcast failed:", error2 instanceof Error ? error2.message : "unknown");
     }
