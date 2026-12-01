@@ -47,14 +47,12 @@ as a keepalive. Each sent frame uses the existing receiver format.
 The publisher retains each state's last delivered cursor in the service-only
 runtime cache, and bridges skipped cycles only when it has examined all of them.
 
-The first-day measurement covers December 1 00:20:51.513 UTC through December 2
-00:20:51.513 UTC, with the end excluded. For runs starting in that interval,
-sum the `frames`, `unsuppressed_frames`, `skipped`, and `failed` fields in
-`ingestion_runs.metadata.broadcast`. Count runs missing measurement separately.
-Frame counts measure publisher sends. Supabase also meters subscriber deliveries.
-The preceding 24 hours had 231,903 successful POSTs to the Realtime broadcast
-endpoint; compare that count with POSTs over the same post-release duration.
-An HTTP POST can contain up to four frames.
+Jackson ended the comparison at 01:26:59 UTC on December 1 after 66 minutes.
+Across 263 successful adsb.fi polls, OOS sent 8,552 frames versus 17,621
+for unconditional broadcasts of the same data. It skipped 7,622 state updates
+and recorded zero state-delivery failures. These counters cover publisher
+sends. Supabase meters subscriber deliveries separately. Ingestion v21 from
+`dfc9899` retired the comparison counters and retained quiet-state suppression.
 
 This repository and release process prevent accidental provider regressions;
 an administrator can still bypass the process by deploying unrelated code.
