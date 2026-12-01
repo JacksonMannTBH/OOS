@@ -39,5 +39,22 @@ The deployed source matched the prepared payload. The scheduled poll at
 provider batches (1,000 and 111), and stored 19 positions. The scheduler
 remained active at 15 seconds.
 
+On November 30, 2026 at 4:20:51 p.m. Pacific, ingestion v20 shipped from
+`6839c64`. Its deployed source matched the prepared payload. It sends a v2
+state update immediately when the aircraft snapshot, feed health, or trail
+changes. On the typical 15-second schedule a quiet state gets the third tick
+as a keepalive. Each sent frame uses the existing receiver format.
+The publisher retains each state's last delivered cursor in the service-only
+runtime cache, and bridges skipped cycles only when it has examined all of them.
+
+The first-day measurement covers December 1 00:20:51.513 UTC through December 2
+00:20:51.513 UTC, with the end excluded. For runs starting in that interval,
+sum the `frames`, `unsuppressed_frames`, `skipped`, and `failed` fields in
+`ingestion_runs.metadata.broadcast`. Count runs missing measurement separately.
+Frame counts measure publisher sends. Supabase also meters subscriber deliveries.
+The preceding 24 hours had 231,903 successful POSTs to the Realtime broadcast
+endpoint; compare that count with POSTs over the same post-release duration.
+An HTTP POST can contain up to four frames.
+
 This repository and release process prevent accidental provider regressions;
 an administrator can still bypass the process by deploying unrelated code.
