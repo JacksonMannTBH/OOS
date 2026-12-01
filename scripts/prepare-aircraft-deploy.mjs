@@ -15,7 +15,7 @@ if (git('status', '--porcelain', '--', ...releasePaths)) {
   throw new Error('Commit and review all aircraft backend changes before preparing a deployment.');
 }
 checkBackend();
-execFileSync(process.execPath, ['--test', 'supabase/functions/adsbfi.test.mjs', 'supabase/functions/quiet-broadcast.test.mjs'], { cwd: backendRoot, stdio: 'inherit' });
+execFileSync(process.execPath, ['--test', 'supabase/functions/adsbfi.test.mjs', 'supabase/functions/quiet-broadcast.test.mjs', 'supabase/functions/ingestion-reads.test.mjs'], { cwd: backendRoot, stdio: 'inherit' });
 for (const slug of Object.keys(functions)) {
   execFileSync(process.execPath, ['--check', `supabase/functions/${slug}/${slug === 'mobile-api' ? 'bundle.js' : 'index.js'}`], { cwd: backendRoot, stdio: 'inherit' });
 }

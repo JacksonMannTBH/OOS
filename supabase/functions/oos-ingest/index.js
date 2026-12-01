@@ -2415,11 +2415,10 @@ async function ingestSnapshot(snapshot, workerId, options = {}) {
   const catalogByTail = new Map(catalog.map((row) => [row.tail, row]));
   const catalogById = new Map(catalog.map((row) => [row.id, row]));
   const ids = catalog.map((row) => row.id);
-  const currentData = await readCatalogKeyBatches(
-    ids,
-    (batch) => db.from("aircraft_current_state").select("*").in("aircraft_id", batch),
-    "Current-state read failed"
-  );
+  const current = await db.rpc("read_aircraft_ingestion_states", { aircraft_ids: ids });
+  if (current.error) throw new Error(`Current-state read failed: ${current.error.message}`);
+  const currentData = current.data;
+  if (!Array.isArray(currentData)) throw new Error("Invalid ingestion current-state result");
   const currentByAircraft = new Map(
     (currentData ?? []).map((row) => [row.aircraft_id, row])
   );
@@ -3361,6 +3360,20 @@ async function broadcastLiveStates(sourceUnavailable = false) {
 }
 
 // cloud-backend/src/ingest.ts
+let cachedIngestionCatalog;
+async function readIngestionCatalog(db) {
+  const previous = cachedIngestionCatalog;
+  const { data, error } = await db.rpc("read_aircraft_ingestion_catalog", {
+    known_revision: previous?.revision ?? null,
+    supported_states: SUPPORTED_STATE_CODES
+  });
+  if (error) throw new Error(`Ingestion catalog read failed: ${error.message}`);
+  if (!data || typeof data.revision !== "string") throw new Error("Missing ingestion catalog revision");
+  if (data.rows === null && previous?.revision === data.revision) return previous.rows;
+  if (!Array.isArray(data.rows)) throw new Error("Missing ingestion catalog rows");
+  cachedIngestionCatalog = { revision: data.revision, rows: data.rows };
+  return data.rows;
+}
 runtime.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   const token = request.headers.get("x-oos-ingest-token");
@@ -3388,7 +3401,7 @@ runtime.serve(async (request) => {
     }).select("id").single();
     if (run.error) throw new Error(run.error.message);
     runId = run.data.id;
-    const rows = await readAllCatalogPages((from, to) => db.from("aircraft_catalog_public").select("*").in("home_state_code", SUPPORTED_STATE_CODES).order("tail").range(from, to), "Ingestion catalog read failed");
+    const rows = await readIngestionCatalog(db);
     if (!rows.length) throw new Error("Supported-state catalog is empty");
     const catalog = rows.map((row) => ({
       aircraft: {
