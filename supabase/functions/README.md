@@ -54,5 +54,19 @@ and recorded zero state-delivery failures. These counters cover publisher
 sends. Supabase meters subscriber deliveries separately. Ingestion v21 from
 `dfc9899` retired the comparison counters and retained quiet-state suppression.
 
+On November 30 at 7:46 p.m. Pacific, ingestion v22 shipped from `c097da2`
+with migration `20261201034512_aircraft_ingestion_reads.sql`. Ingestion reads
+the fleet's current state in one service-only RPC. Workers check a transactional
+catalog revision each poll and reuse their cached rows on a match. Changes to
+aircraft or performance profiles invalidate the revision in the same transaction.
+A parity check matched all 1,111 catalog and current-state rows, and a rollback
+test verified invalidation by both tables. The deployed bundle matched the
+prepared payload. The 03:46:21 UTC scheduled adsb.fi poll on December 1
+succeeded for 1,111 aircraft and stored 16 positions.
+
+The shipped receiver rejects frames above 24,000 UTF-16 code units. A captured
+California snapshot decoded at 24,000 and failed at 48,000. A larger wire
+format requires explicit receiver support and a compatible rollout.
+
 This repository and release process prevent accidental provider regressions;
 an administrator can still bypass the process by deploying unrelated code.
