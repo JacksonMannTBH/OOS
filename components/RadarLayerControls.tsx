@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { SS_TOKENS } from "@/lib/tokens";
 import { Tooltip } from "./Tooltip";
-import { ProBadge } from "./ProAccess";
 
 const PATH_ICON = "/icons/radar-path.svg";
 const RINGS_ICON = "/icons/radar-rings.svg";
@@ -96,7 +95,6 @@ export function RadarLayerControls({
           style={{ ...iconButtonStyle(flightPathsEnabled), position: "relative" }}
         >
           <IconGlyph src={PATH_ICON} active={flightPathsEnabled} />
-          <ProBadge className="ss-map-pro-badge" />
         </button>
       </Tooltip>
       <Tooltip

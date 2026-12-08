@@ -1,5 +1,9 @@
 # Android handoff source — updated through build 147
 
+**Latest handoff, December 7, 2026:**
+[`android-build-250-handoff.md`](android-build-250-handoff.md), branch
+`codex/android-build-250-handoff`, supersedes the older instructions below.
+
 **Superseded November 23, 2026:** the same `android/build-145` branch now carries
 the shared source through phone build 234. Start with
 [`android-build-192-handoff.md`](android-build-192-handoff.md) for the current

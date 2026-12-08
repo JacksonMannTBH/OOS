@@ -36,6 +36,7 @@ export default function TracksMap({ samples }: { samples: TrackPoint[] }) {
     };
     const storage = (event: StorageEvent) => { if (!event.key || event.key === COLOR_MODE_KEY) updateTrackColors(); };
     window.addEventListener(COLOR_MODE_EVENT, updateTrackColors);
+    window.addEventListener("oos:pro-tier-changed", updateTrackColors);
     window.addEventListener("storage", storage);
 
     map.on("load", () => {
@@ -112,6 +113,7 @@ export default function TracksMap({ samples }: { samples: TrackPoint[] }) {
 
     return () => {
       window.removeEventListener(COLOR_MODE_EVENT, updateTrackColors);
+      window.removeEventListener("oos:pro-tier-changed", updateTrackColors);
       window.removeEventListener("storage", storage);
       stopColorMode(); map.remove();
       mapRef.current = null;

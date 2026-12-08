@@ -3,24 +3,28 @@
 This directory contains the Capacitor Android and iPhone projects. The existing Bubblewrap/TWA
 project remains in `../android` as a recoverable fallback.
 
-## Current Android handoff — November 23, 2026
+## Current Android handoff — December 7, 2026
 
-The `android/build-145` branch carries the shared source through tested iPhone
-build **1.0.4 (234)**: smoother aircraft movement without forward prediction,
-retained flight paths, animated helicopter blades, the portrait expanded-MPH
-layout, shared pig sightings with hold-to-oink, and sound credits under Legal.
-It also retains Space Grotesk, Color Mode, five distance palettes, the three
-swipe gauges, and relaxed calibration with a palette-matched success indicator.
-Android currently plays the oink through Web Audio and still needs physical
-device checks; the iPhone native sound plugin is included as a reference. Memberships
-remain excluded from normal mobile builds. Start with the [current Android handoff](../docs/android-build-192-handoff.md)
-for build steps, saved membership references, Android versioning, and the
-native recording/motion/notification work still required. No Android APK/AAB
-has been built or uploaded by this handoff. The iPhone package is now
-**1.0.4 (234)** and submitted for App Store review; see the
-[release record](../docs/app-store-submission.md).
+Use branch **`codex/android-build-250-handoff`** and start with
+[`docs/android-build-250-handoff.md`](../docs/android-build-250-handoff.md).
+It contains shared source and native/backend references through the installed
+iPhone and uploaded TestFlight **1.0.5 (250)**, including the animated eye,
+ride-summary sharing, map performance changes, rider privacy/cards/timing,
+Elite subscriptions/access rules and first-visit panel.
 
-## Firebase setup required
+Android still needs native recorder/Live Tracking/sharing bridges, Google Play
+billing with AWS verification, and migration of its legacy network path to
+AWS. Normal Android packaging still excludes memberships while the paid
+settings fail closed, so it is **not ready for release**. The handoff lists
+the implementation order and tests required before enabling an Android Elite
+distribution build. No Android APK/AAB has been signed or uploaded.
+
+## Historical Firebase setup
+
+The steps below describe the older relay/Supabase client. For the new AWS
+Android update, follow the current handoff and
+[`docs/aws-notifications.md`](../docs/aws-notifications.md); do not repeat the
+old production migrations or replace existing live notification credentials.
 
 1. In Firebase Console, add an Android app with package name
    `live.outofsight.app`.
@@ -55,6 +59,10 @@ for the existing upload-key password without printing it and writes
 `mobile/android/out-of-sight-capacitor-release.aab`.
 
 ## iPhone / Xcode
+
+The release details below are historical. The current AWS/Elite configuration
+and TestFlight build 250 are documented in
+[`docs/elite-subscriptions.md`](../docs/elite-subscriptions.md).
 
 Release status (October 12, 2026): build **1.0 (11)** was uploaded, processed, and submitted
 to Apple App Review. Its status is **Waiting for Review**. It packages the Washington/California scope, current

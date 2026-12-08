@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { proSnapshot, refreshPro, requirePro } from "./pro-access";
 
-test("existing releases retain feature access without the native membership preview", async () => {
+test("a missing membership bridge preserves core features but cannot unlock Elite settings", async () => {
   assert.equal(proSnapshot().enabled, false);
   const status = await refreshPro();
   assert.equal(status.enabled, false);
   assert.equal(status.development, false);
-  for (const feature of ["ride", "live", "notifications", "paths", "nationwide"] as const) {
+  for (const feature of ["ride", "stats", "live", "notifications", "paths"] as const) {
     assert.equal(await requirePro(feature), true);
+  }
+  for (const feature of ["elite", "nationwide", "color-mode", "distance-colors"] as const) {
+    assert.equal(await requirePro(feature), false);
   }
 });

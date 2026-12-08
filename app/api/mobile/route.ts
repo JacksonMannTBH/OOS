@@ -1,7 +1,6 @@
 import { getAircraftCatalogEntries } from "@/lib/aircraft-data";
 import { getRegistry } from "@/lib/registry";
 import { getFlightById, getMostRecentFlightForTail, parseFlightId } from "@/lib/flights";
-import { getSpeedWarningEnabled } from "@/lib/flags";
 import { parseMobileDataRequest } from "@/lib/mobile-data-request";
 
 export const runtime = "nodejs";
@@ -14,7 +13,8 @@ export async function GET(request: Request) {
   try {
     switch (query.kind) {
       case "catalog": return reply(await getAircraftCatalogEntries());
-      case "settings": return reply({ speedWarningEnabled: await getSpeedWarningEnabled() });
+      // Older app versions still request this retired setting.
+      case "settings": return reply({ speedWarningEnabled: false });
       default: {
         const entry = (await getRegistry()).find(item => item.tail === query.tail);
         if (!entry) return Response.json({ error: "not_found" }, { status: 404 });

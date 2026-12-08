@@ -1,13 +1,5 @@
-import { SpeedWarning } from "@/components/SpeedWarning";
 import { AppBadge } from "@/components/AppBadge";
 import { SettingsHomeButton } from "@/components/SettingsHomeButton";
-import { getSpeedWarningEnabled } from "@/lib/flags";
-import { Suspense } from "react";
-
-async function ConfiguredSpeedWarning() {
-  const enabled = await getSpeedWarningEnabled();
-  return <SpeedWarning enabled={enabled} />;
-}
 
 export default function TabsLayout({
   children,
@@ -19,9 +11,6 @@ export default function TabsLayout({
       <div id="main-content">{children}</div>
       <SettingsHomeButton />
       <AppBadge />
-      <Suspense fallback={null}>
-        <ConfiguredSpeedWarning />
-      </Suspense>
     </>
   );
 }

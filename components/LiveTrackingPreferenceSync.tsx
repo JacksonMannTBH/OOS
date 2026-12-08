@@ -14,7 +14,7 @@ export function LiveTrackingPreferenceSync() {
     if (!hasNativeLiveTracking()) return;
     const sync = () => { void configureLiveTracking().catch(() => { /* Retry on return or the next preference change. */ }); };
     const visible = () => { if (document.visibilityState === "visible") sync(); };
-    const events = [AIRCRAFT_TRACKING_CHANGE_EVENT, STATE_CHANGE_EVENT, RIDE_STATUS_THRESHOLDS_EVENT, COLOR_MODE_EVENT, DISTANCE_PALETTE_EVENT, "storage", "pageshow"];
+    const events = [AIRCRAFT_TRACKING_CHANGE_EVENT, STATE_CHANGE_EVENT, RIDE_STATUS_THRESHOLDS_EVENT, COLOR_MODE_EVENT, DISTANCE_PALETTE_EVENT, "oos:pro-tier-changed", "storage", "pageshow"];
     for (const event of events) window.addEventListener(event, sync);
     document.addEventListener("visibilitychange", visible);
     sync();

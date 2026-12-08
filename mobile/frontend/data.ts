@@ -27,7 +27,6 @@ export async function getRegistry(): Promise<FleetEntry[]> { return (await getAi
 export const getSnapshotForRender = (state: StateCode = DEFAULT_STATE_CODE) => read<Snapshot>(`/api/aircraft?state=${encodeURIComponent(state)}`);
 export const getMostRecentFlightForTail = (tail: string, nickname?: string | null) => read<RecentFlightForTail | null>(`/api/mobile?kind=recent-flight&tail=${encodeURIComponent(tail)}`);
 export const getFlightById = (tail: string, nickname: string | null, flightId: string) => read<RecentFlightForTail | null>(`/api/mobile?kind=flight&tail=${encodeURIComponent(tail)}&flightId=${encodeURIComponent(flightId)}`);
-export const getSpeedWarningEnabled = async () => (await read<{ speedWarningEnabled: boolean }>("/api/mobile?kind=settings")).speedWarningEnabled;
 export { averageGroundSpeedKt, flightIdFromTs, parseFlightId } from "../../lib/flight-utils";
 
 export const STARTING_SNAPSHOT: Snapshot = { fetched_at: 0, source: "adsbfi", source_ok: false, aircraft: [], live_seen_count: 0 };

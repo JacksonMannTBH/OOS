@@ -23,6 +23,7 @@ export function setMapDisplayStyle(map: Map, detail: "radar" | "ride" | null = "
   map.on("styledata", schedule);
   map.on("load", schedule);
   window.addEventListener(COLOR_MODE_EVENT, schedule);
+  window.addEventListener("oos:pro-tier-changed", schedule);
   window.addEventListener("storage", storage);
   map.setStyle(MAP_STYLE_URL, { transformStyle: (_, style) => prepareBasemapColors(
     detail === null ? style : darkMapStyle(style, detail), readColorMode(),
@@ -32,6 +33,7 @@ export function setMapDisplayStyle(map: Map, detail: "radar" | "ride" | null = "
     map.off("styledata", schedule);
     map.off("load", schedule);
     window.removeEventListener(COLOR_MODE_EVENT, schedule);
+    window.removeEventListener("oos:pro-tier-changed", schedule);
     window.removeEventListener("storage", storage);
   };
 }

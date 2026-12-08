@@ -1,7 +1,6 @@
 "use client";
 
 import { requirePro } from "@/lib/pro-access";
-import { ProBadge } from "./ProAccess";
 import { useEffect, useId, useState } from "react";
 import {
   getLiveTrackingStatus,
@@ -85,7 +84,6 @@ export function LiveTrackingButton({ mockOn = false, activeOnly = false, style }
         <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 20, border: "1px solid rgba(var(--ss-ui-f6c431, 246, 196, 49), .55)", background: status.active ? "rgb(var(--ss-ui-f6c431, 246, 196, 49))" : "rgba(var(--ss-ui-050607, 5, 6, 7), .6)", color: status.active ? "#050505" : "rgb(var(--ss-ui-f6c431, 246, 196, 49))", fontSize: 12, fontWeight: 800 }}>
           <span aria-hidden style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor", opacity: status.active ? 1 : 0.35 }} />
           {busy ? "Updating…" : status.active ? "Stop Live Tracking" : "Start Live Tracking"}
-          {!status.active && <ProBadge />}
         </span>
       </button>
       <span id={descriptionId} className="sr-only">{description}</span>

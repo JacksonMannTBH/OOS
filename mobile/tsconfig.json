@@ -16,7 +16,6 @@
       "@/lib/flights": ["./frontend/data.ts"],
       "@/lib/learning": ["./frontend/data.ts"],
       "@/lib/predictor": ["./frontend/data.ts"],
-      "@/lib/flags": ["./frontend/data.ts"],
       "@/lib/user-prefs": ["./frontend/preferences.ts"],
       "@/app/(tabs)/settings/actions": ["./frontend/preferences.ts"],
       "@/components/TimeFormatSetting": ["./frontend/PreferenceSettings.tsx"],

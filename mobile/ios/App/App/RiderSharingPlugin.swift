@@ -3,7 +3,7 @@ import CoreLocation
 import Security
 import Capacitor
 
-#if DEBUG
+#if DEBUG || OOS_ELITE
 
 // An unbacked installation marker prevents a surviving Keychain entry from
 // linking a reinstall to the old profile. Credentials never enter the web view.
@@ -69,6 +69,8 @@ final class RiderSharingSession {
     private var starting = false
     private var sequence = 0
     private var latestFix: CLLocation?
+    private var latestDistanceMeters: Double?
+    private var latestDurationSeconds: Double?
     private var uploading = false
     private var lastUpload = Date.distantPast
     private var lastStartAttempt = Date.distantPast
@@ -86,10 +88,10 @@ final class RiderSharingSession {
         let token = try RiderInstallation.token()
         let task = Task { @MainActor () throws -> [String: Any] in
             await previous?.value
-            let base = URL(string: AppBackend.baseURL)!.deletingLastPathComponent().appendingPathComponent("oos-riders")
+            let base = URL(string: AppBackend.baseURL)!.appendingPathComponent("rider-service")
             var request = URLRequest(url: base.appendingPathComponent(path), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
             request.httpMethod = method; request.httpBody = data
-            request.setValue(AppBackend.publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue(try await AppBackend.token(), forHTTPHeaderField: "X-Firebase-AppCheck")
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             let (responseData, response) = try await URLSession.shared.data(for: request)
@@ -148,6 +150,7 @@ final class RiderSharingSession {
     func stopSharing() {
         let old = session
         session = nil; started = false; latestFix = nil
+        latestDistanceMeters = nil; latestDurationSeconds = nil
         if let old { Task { _ = try? await request(method: "DELETE", path: "presence", body: ["session": old]) } }
     }
     private func ensureStarted() {
@@ -171,7 +174,7 @@ final class RiderSharingSession {
             }
         }
     }
-    func capture(_ location: CLLocation) {
+    func capture(_ location: CLLocation, distanceMeters: Double, durationSeconds: Double) {
         guard membership, rideID != nil else { return }
         if !canShare {
             // A ride started offline can recover without restarting the app.
@@ -183,17 +186,21 @@ final class RiderSharingSession {
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100,
               abs(location.timestamp.timeIntervalSinceNow) <= 12 else { return }
         latestFix = location
+        latestDistanceMeters = distanceMeters.isFinite && distanceMeters >= 0 && distanceMeters <= 100_000_000 ? distanceMeters : nil
+        latestDurationSeconds = durationSeconds.isFinite && durationSeconds >= 0 && durationSeconds <= 31_536_000 ? durationSeconds : nil
         if session == nil { ensureStarted() }
         uploadLatest()
     }
     private func uploadLatest() {
         guard canShare, started, !uploading, let id = session, let fix = latestFix,
-              fix.timestamp.timeIntervalSinceNow >= -12, Date().timeIntervalSince(lastUpload) >= 5 else { return }
+              fix.timestamp.timeIntervalSinceNow >= -12, Date().timeIntervalSince(lastUpload) >= 10 else { return }
         sequence += 1; uploading = true; lastUpload = Date()
         var body: [String: Any] = ["session": id, "sequence": sequence, "lat": fix.coordinate.latitude,
             "lon": fix.coordinate.longitude, "accuracy": fix.horizontalAccuracy, "capturedAt": fix.timestamp.timeIntervalSince1970 * 1000]
         if !speedHeld, profile?["shareSpeed"] as? Bool == true, fix.speed >= 0, fix.speed <= 150, fix.speedAccuracy >= 0, fix.speedAccuracy <= 3 { body["speedMps"] = fix.speed }
         if fix.course >= 0, fix.course < 360 { body["heading"] = fix.course }
+        if let distance = latestDistanceMeters { body["distanceMeters"] = distance }
+        if let duration = latestDurationSeconds { body["durationSeconds"] = duration }
         Task { @MainActor in
             defer { uploading = false }
             do { _ = try await request(method: "POST", path: "presence", body: body) }
@@ -205,5 +212,6 @@ final class RiderSharingSession {
         }
     }
 }
+
 
 #endif

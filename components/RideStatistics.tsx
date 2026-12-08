@@ -17,18 +17,18 @@ function elapsedTime(seconds: number): string {
     : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
 }
 
-export function RideStatistics({ ride, showAngles, live = false, calibrated = false, onResetAngles, resettingAngles = false, resetAnglesDisabled = false, resetAnglesError }: {
-  ride: RecordedRide | null; showAngles: boolean; live?: boolean; calibrated?: boolean;
+export function RideStatistics({ ride, showAngles, includeTopSpeed = true, live = false, calibrated = false, onResetAngles, resettingAngles = false, resetAnglesDisabled = false, resetAnglesError }: {
+  ride: RecordedRide | null; showAngles: boolean; includeTopSpeed?: boolean; live?: boolean; calibrated?: boolean;
   onResetAngles?: () => void; resettingAngles?: boolean; resetAnglesDisabled?: boolean; resetAnglesError?: string;
 }) {
   const motion = ride?.motion;
   return <>
-    <dl className="ss-ride-statistics" aria-label="Ride statistics">
+    <dl className="ss-ride-statistics" aria-label="Ride statistics" data-hide-top-speed={includeTopSpeed ? undefined : "true"}>
       <div><dt className={live ? "sr-only" : undefined}>Distance</dt><StatisticValue value={ride ? rideDistance(ride) : "— mi"} /></div>
       <div className={live ? "ss-ride-statistic-time" : undefined}><dt className={live ? "sr-only" : undefined}>Duration</dt><StatisticValue value={ride
         ? live ? elapsedTime(ride.durationSeconds) : rideDuration(ride.durationSeconds)
         : "—"} /></div>
-      <div><dt>Top speed</dt><StatisticValue value={ride ? rideSpeed(ride) : "— mph"} /></div>
+      {includeTopSpeed && <div><dt>Top speed</dt><StatisticValue value={ride ? rideSpeed(ride) : "— mph"} /></div>}
     </dl>
     {showAngles && (live || (motion && Number.isFinite(motion.calibratedAt) && motion.calibratedAt > 0)) && <section className="ss-ride-summary-angles" aria-label="Peak angles">
       <div className="ss-ride-angles-heading">

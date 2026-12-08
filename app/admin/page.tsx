@@ -8,7 +8,6 @@ import {
   getAudit,
 } from "@/lib/registry";
 import { getRecentFlights } from "@/lib/flights";
-import { getSpeedWarningEnabled } from "@/lib/flags";
 import { SS_TOKENS } from "@/lib/tokens";
 import { LoginForm } from "./LoginForm";
 import { Editor } from "./Editor";
@@ -36,12 +35,11 @@ export default async function AdminPage({
     return <LoginForm error={searchParams.error} next={searchParams.next} />;
   }
 
-  const [registry, backups, audit, speedWarningEnabled, flights] =
+  const [registry, backups, audit, flights] =
     await Promise.all([
       getRegistry(),
       listBackups(),
       getAudit(20),
-      getSpeedWarningEnabled(),
       getRecentFlights(20),
     ]);
 
@@ -52,7 +50,6 @@ export default async function AdminPage({
       registry={registry}
       backups={backups}
       audit={audit}
-      flags={{ speedWarningEnabled }}
       flights={flights}
       flash={{ error: searchParams.error, saved: searchParams.saved }}
       hour12={hour12}

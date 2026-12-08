@@ -7,7 +7,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { RideRoutePoint } from "@/lib/ride-recording";
 
-export function RideRouteMap({ route }: { route?: RideRoutePoint[] }) {
+export function RideRouteMap({ route, capture = false }: { route?: RideRoutePoint[]; capture?: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!container.current || !route?.length) return;
@@ -27,6 +27,7 @@ export function RideRouteMap({ route }: { route?: RideRoutePoint[] }) {
     const map = new maplibregl.Map({
       container: container.current, interactive: false, attributionControl: false,
       center: coordinates[0] as [number, number], zoom: 15,
+      canvasContextAttributes: { preserveDrawingBuffer: capture },
       bounds, fitBoundsOptions: { padding: 36, maxZoom: 16 }, renderWorldCopies: false,
     });
     // Keep neighborhood streets for short rides without showing buildings.
@@ -51,6 +52,7 @@ export function RideRouteMap({ route }: { route?: RideRoutePoint[] }) {
     for (const [index, end] of [[0, false], [coordinates.length - 1, true]] as const) {
       const marker = document.createElement("div");
       marker.className = `ss-ride-route-marker ss-ride-route-marker-${end ? "end" : "start"}`;
+      if (end && capture) marker.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="white" d="M6 0h6v6H6zm12 0h6v6h-6zM0 6h6v6H0zm12 0h6v6h-6zM6 12h6v6H6zm12 0h6v6h-6zM0 18h6v6H0zm12 0h6v6h-6z"/></svg>';
       if (!end) marker.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
       marker.setAttribute("role", "img");
       marker.setAttribute("aria-label", end ? "Ride finish" : "Ride start");
@@ -61,8 +63,8 @@ export function RideRouteMap({ route }: { route?: RideRoutePoint[] }) {
       map.fitBounds(bounds, { padding: 36, maxZoom: 16, duration: 0 });
     });
     observer.observe(container.current);
-    return () => { observer.disconnect(); stopColorMode(); map.remove(); };
-  }, [route]);
+    return () => { observer.disconnect(); stopColorMode(); map.remove(); delete element.dataset.ready; };
+  }, [route, capture]);
   // Older rides have no saved GPS trace; never substitute a fictional route.
   if (!route?.length) return null;
   return <div ref={container} className="ss-ride-route-map" role="img" aria-label="Recorded route with start and finish" />;

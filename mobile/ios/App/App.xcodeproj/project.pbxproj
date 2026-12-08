@@ -10,6 +10,7 @@
 		4633B6C7EA914CE9836C92C2 /* SpaceGrotesk-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FDEA8BA418D2419482F279D4 /* SpaceGrotesk-Regular.ttf */; };
 		A01200000000000000000002 /* Widget Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A01200000000000000000001 /* Widget Assets.xcassets */; };
 		001000000000000000000001 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 001000000000000000000002 /* FirebaseMessaging */; };
+		A03000000000000000000001 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = A03000000000000000000002 /* FirebaseAppCheck */; };
 		001000000000000000000003 /* Configuration in Resources */ = {isa = PBXBuildFile; fileRef = 001000000000000000000004 /* Configuration */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -48,6 +49,7 @@
 		A01700000000000000000002 /* ProSubscriptionPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01700000000000000000001 /* ProSubscriptionPlugin.swift */; };
 		A01800000000000000000002 /* RiderSharingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01800000000000000000001 /* RiderSharingPlugin.swift */; };
 		A01900000000000000000002 /* SoundEffectsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01900000000000000000001 /* SoundEffectsPlugin.swift */; };
+		A02000000000000000000002 /* RideSharePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02000000000000000000001 /* RideSharePlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -115,6 +117,7 @@
 		A01700000000000000000001 /* ProSubscriptionPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProSubscriptionPlugin.swift; sourceTree = "<group>"; };
 		A01800000000000000000001 /* RiderSharingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RiderSharingPlugin.swift; sourceTree = "<group>"; };
 		A01900000000000000000001 /* SoundEffectsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEffectsPlugin.swift; sourceTree = "<group>"; };
+		A02000000000000000000001 /* RideSharePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideSharePlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +127,7 @@
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
 				001000000000000000000001 /* FirebaseMessaging in Frameworks */,
+				A03000000000000000000001 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +167,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				A00500000000000000000002 /* ScreenAwakePlugin.swift */,
 				A01900000000000000000001 /* SoundEffectsPlugin.swift */,
+				A02000000000000000000001 /* RideSharePlugin.swift */,
 				A00700000000000000000001 /* NotificationSetupPlugin.swift */,
 				A01100000000000000000001 /* PrivacyInfo.xcprivacy */,
 				A00800000000000000000001 /* oos_radar_ping.wav */,
@@ -236,6 +241,7 @@
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
 				001000000000000000000002 /* FirebaseMessaging */,
+				A03000000000000000000002 /* FirebaseAppCheck */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -339,6 +345,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				A00500000000000000000001 /* ScreenAwakePlugin.swift in Sources */,
 				A01900000000000000000002 /* SoundEffectsPlugin.swift in Sources */,
+				A02000000000000000000002 /* RideSharePlugin.swift in Sources */,
 				A00700000000000000000002 /* NotificationSetupPlugin.swift in Sources */,
 				A00600000000000000000002 /* LiveTrackingPlugin.swift in Sources */,
 				A01400000000000000000002 /* RideHistory.swift in Sources */,
@@ -531,7 +538,7 @@
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = live.outofsight.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG OOS_APPLICATION";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -555,7 +562,7 @@
 				MARKETING_VERSION = 1.0.4;
 				PRODUCT_BUNDLE_IDENTIFIER = live.outofsight.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = OOS_APPLICATION;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -666,6 +673,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 001000000000000000000006 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseMessaging;
+		};
+		A03000000000000000000002 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 001000000000000000000006 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;

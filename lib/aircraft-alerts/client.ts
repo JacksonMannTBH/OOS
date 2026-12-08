@@ -1,5 +1,5 @@
 "use client";
-import { assertPro, refreshPro } from "../pro-access";
+import { assertPro } from "../pro-access";
 
 import {
   getSelectedStateCode,
@@ -14,6 +14,7 @@ import type {
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { readNotificationTrackingPreferences } from "./preferences";
+import { appleInstallation, usesAppleBackend } from "../apple-backend";
 
 import { getDevicePreference, initializeDevicePreferences, updateDevicePreferences } from "@/lib/device-preferences";
 
@@ -34,6 +35,7 @@ export function getAircraftAlertUserId(): Promise<string> {
   // Concurrent status checks must share one durably saved identity.
   return identityRequest ??= (async () => {
     if (typeof window === "undefined") return "";
+    if (usesAppleBackend()) return (await appleInstallation()).id;
     await initializeDevicePreferences();
     const existing = getDevicePreference(DEVICE_ID_KEY);
     if (existing) return existing;
@@ -157,16 +159,19 @@ export function disableAircraftAlerts(): Promise<AircraftAlertStatus> {
 }
 
 async function disableAlerts(): Promise<AircraftAlertStatus> {
-  const userId = await getAircraftAlertUserId();
   // Save the user's opt-out before contacting the service so a failed request
   // can be retried without a foreground refresh enrolling the device again.
   await updateDevicePreferences({ [OPT_IN_KEY]: "0" });
-  const response = await fetch("/api/aircraft-alerts/subscription", {
-    method: "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ userId }),
-  });
-  if (!response.ok) throw new Error("unsubscribe_failed");
+  const removeCurrent = async () => {
+    const userId = await getAircraftAlertUserId();
+    const response = await fetch("/api/aircraft-alerts/subscription", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId }),
+    });
+    if (!response.ok) throw new Error("unsubscribe_failed");
+  };
+  const results = await Promise.allSettled([removeCurrent()]);
   if (isNativeMobile()) {
     await PushNotifications.unregister().catch(() => undefined);
   }
@@ -179,6 +184,7 @@ async function disableAlerts(): Promise<AircraftAlertStatus> {
       // The server record has already been removed.
     }
   }
+  if (results.some(result => result.status === "rejected")) throw new Error("unsubscribe_failed");
   return { ...(await readAircraftAlertStatus()), enabled: false };
 }
 
@@ -189,11 +195,10 @@ export function syncAircraftAlertPreferences(input: StateInput): Promise<Aircraf
 async function syncPreferences(
   input: StateInput,
 ): Promise<AircraftAlertStatus | null> {
-  const plan = await refreshPro();
   const current = await readAircraftAlertStatus();
-  if (!plan.pro) return current.enabled || current.optedIn ? disableAlerts() : current;
   if (getDevicePreference(OPT_IN_KEY) === "0") {
-    return current.enabled ? disableAlerts() : current;
+    if (current.enabled || current.optedIn) return disableAlerts();
+    return current;
   }
   if (!current.enabled && !(isNativeMobile() && current.optedIn)) return current;
   const stateCode = input.stateCode ?? getSelectedStateCode();

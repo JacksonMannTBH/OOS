@@ -20,6 +20,11 @@ test("distance colors default safely, save independently of the app accent, and 
     documentElement: { dataset: html.dataset, style: { setProperty: properties[0]!.set.bind(properties[0]) } },
     body: { dataset: body.dataset, style: { setProperty: properties[1]!.set.bind(properties[1]) } },
   } });
+  const { registerPlugin } = await import("@capacitor/core");
+  registerPlugin("OOSPro", { web: { status: async () => ({ elite: true, pro: true }) } });
+  const { refreshPro } = await import("./pro-access");
+  await refreshPro();
+  events.length = 0;
   const { readDistancePalette, writeDistancePalette, applyDistancePalette, DISTANCE_PALETTE_EVENT } = await import("./distance-colors");
   assert.equal(readDistancePalette(), "classic");
   for (const palette of DISTANCE_PALETTES) {
@@ -32,13 +37,13 @@ test("distance colors default safely, save independently of the app accent, and 
       assert.equal(style.get(`--ss-distance-${state}`), palette.colors[state]);
     }
   }
-  assert.deepEqual(events, DISTANCE_PALETTES.map(() => DISTANCE_PALETTE_EVENT));
+  assert.deepEqual(events.filter(event => event === DISTANCE_PALETTE_EVENT), DISTANCE_PALETTES.map(() => DISTANCE_PALETTE_EVENT));
   failSave = true;
   await assert.rejects(writeDistancePalette("ocean"));
   const lastSaved = DISTANCE_PALETTES.at(-1)!.id;
   assert.equal(readDistancePalette(), lastSaved);
   assert.equal(html.dataset.distancePalette, lastSaved);
-  assert.equal(events.length, DISTANCE_PALETTES.length, "Failed saves cannot publish colors");
+  assert.equal(events.filter(event => event === DISTANCE_PALETTE_EVENT).length, DISTANCE_PALETTES.length, "Failed saves cannot publish colors");
   applyDistancePalette("classic");
   assert.equal(html.dataset.distancePalette, "classic");
 });

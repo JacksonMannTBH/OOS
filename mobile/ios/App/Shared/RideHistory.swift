@@ -27,15 +27,20 @@ struct RecordedRide: Codable, Equatable {
     var gForce: RideGForceSummary?
 
     var durationSeconds: Double { max(0, ((endedAt ?? updatedAt) - startedAt) / 1000) }
-    var payload: [String: Any] {
+    // Used by recurring status checks and the history list. Never traverse route points here.
+    var summaryPayload: [String: Any] {
         ["id": id, "startedAt": startedAt, "updatedAt": updatedAt,
          "endedAt": endedAt.map { $0 as Any } ?? NSNull(),
          "distanceMeters": distanceMeters, "topSpeedMps": topSpeedMps.map { $0 as Any } ?? NSNull(),
          "durationSeconds": durationSeconds, "sampleCount": sampleCount,
          "hasGaps": hasGaps, "interrupted": interrupted,
-         "route": (route ?? []).map(\.payload),
          "motion": motion.map { $0.payload as Any } ?? NSNull(),
          "gForce": gForce.map { $0.payload as Any } ?? NSNull()]
+    }
+    var payload: [String: Any] {
+        var result = summaryPayload
+        result["route"] = (route ?? []).map(\.payload)
+        return result
     }
 }
 
@@ -73,6 +78,13 @@ struct RideArchive: Codable, Equatable {
     var rides: [RecordedRide] = []
     // Missing in older archives. Seed once from the summaries still on this device.
     var lifetimeStats: RideLifetimeStats?
+
+    // Constant-size response, regardless of the number or length of saved routes.
+    var statusPayload: [String: Any] {
+        ["supported": true, "consentRequired": !consentGiven,
+         "active": active.map { $0.summaryPayload as Any } ?? NSNull(),
+         "lifetimeStats": (lifetimeStats ?? RideLifetimeStats()).payload]
+    }
 }
 
 struct RideLocationSample {

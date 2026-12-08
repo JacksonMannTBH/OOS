@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Capacitor } from "@capacitor/core";
 import { backendUrl, connectBackend } from "../mobile/frontend/network";
 import { hrefString } from "../mobile/frontend/navigation";
 import { parseMobileDataRequest } from "./mobile-data-request";
 import backend from "../mobile/backend.json";
+import iosBackend from "../mobile/ios-backend.json";
 import { publicPageUrl } from "./public-url";
 
 test("local iOS and Android API requests use the HTTPS backend", () => {
@@ -55,4 +57,20 @@ test("the mobile public-data endpoint accepts only supported and bounded queries
   assert.deepEqual(parse("kind=recent-flight&tail=n123"), { kind: "recent-flight", tail: "N123" });
   assert.deepEqual(parse("kind=flight&tail=N123&flightId=20261009T0015"), { kind: "flight", tail: "N123", flightId: "20261009T0015" });
   for (const query of ["kind=admin", "kind=flight&tail=../../admin&flightId=20261009T0015", "kind=flight&tail=N123", "kind=flight&tail=N123&flightId=arbitrary", "kind=recent-flight&tail=" + "N".repeat(13)]) assert.equal(parse(query), null);
+});
+
+test("the Apple backend maps aircraft, alerts, rider and map requests to the deployed AWS API", () => {
+  const base = "capacitor://localhost/map";
+  for (const path of ["live?state=WA","aircraft-alerts/subscription","rider-service/profile","police?state=WA","map-aircraft"]) {
+    assert.equal(backendUrl("/api/"+path,base,true),iosBackend.url+"/"+path);
+  }
+  for (const external of ["https://example.org/api/live","https://example.org/api/rider-service/profile"]) {
+    assert.equal(backendUrl(external,base,true),external);
+  }
+});
+
+test("iPhone API requests retain the AWS destination when the native backend plugin is unavailable", t => {
+  t.mock.method(Capacitor, "getPlatform", () => "ios");
+  t.mock.method(Capacitor, "isPluginAvailable", () => false);
+  assert.equal(backendUrl("/api/live?state=WA", "capacitor://localhost/map"), iosBackend.url + "/live?state=WA");
 });

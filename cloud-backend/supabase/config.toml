@@ -14,3 +14,7 @@ verify_jwt = false
 [functions.oos-notifications]
 # Validates its own 256-bit scheduler token against a private database hash.
 verify_jwt = false
+
+[functions.oos-riders]
+# App key plus an installation capability, validated inside the handler.
+verify_jwt = false

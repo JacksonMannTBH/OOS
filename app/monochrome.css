@@ -62,6 +62,8 @@ body[data-color-mode="monochrome"] :is(
 ) { filter: grayscale(1); }
 
 body[data-color-mode="monochrome"] .ss-eye-mark img { filter: none; }
+/* The preview must match the exact colors in its exported PNG. */
+body[data-color-mode="monochrome"] .ss-ride-share-preview img { filter: none; }
 
 body[data-color-mode="monochrome"] .ss-police-report:not(.ss-police-report--alerting) {
   color: var(--ss-fg0) !important;

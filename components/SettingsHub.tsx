@@ -2,11 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EliteBadge, ProBadge } from "./ProAccess";
-import { usePro } from "@/lib/hooks/usePro";
-import { openPro } from "@/lib/pro-access";
+import { EliteBadge } from "./ProAccess";
 import { MEMBERSHIP_PREVIEW_ENABLED } from "@/lib/membership-availability";
-import { SubscriptionAnnouncement } from "./SubscriptionAnnouncement";
 
 type SettingsLink = {
   href: string;
@@ -34,20 +31,17 @@ const SETTINGS_GROUPS: { label: string; links: SettingsLink[] }[] = [
 ];
 
 export default function SettingsHub({ includeStore = true, includeElite = false, proAction, onEliteClick }: { includeStore?: boolean; includeElite?: boolean; proAction?: ReactNode; onEliteClick?: () => void }) {
-  const plan = usePro();
   return (
     <main className="ss-settings-hub">
-      <SubscriptionAnnouncement persistent />
       {proAction}
       <nav aria-label="Settings" className="ss-settings-menu">
         {SETTINGS_GROUPS.map(group => (
           <div key={group.label} role="group" aria-label={group.label} className="ss-settings-list">
             {group.links.filter(link => (includeStore || link.href !== "/store") && (includeElite || link.icon !== "elite")).map((link) => (
               <Link key={link.href} href={link.href} prefetch={false} className="ss-settings-row"
-                aria-haspopup={(link.icon === "stats" && !plan.pro) || (link.icon === "elite" && onEliteClick) ? "dialog" : undefined}
+                aria-haspopup={(link.icon === "elite" && onEliteClick) ? "dialog" : undefined}
                 onClick={event => {
-                  if (link.icon === "stats" && !plan.pro) { event.preventDefault(); openPro("stats"); }
-                  else if (link.icon === "elite" && onEliteClick) { event.preventDefault(); onEliteClick(); }
+                  if (link.icon === "elite" && onEliteClick) { event.preventDefault(); onEliteClick(); }
                 }}>
                 <span className="ss-settings-row__icon" style={{ color: link.accent }}>
                   <SettingsIcon name={link.icon} />
@@ -55,7 +49,6 @@ export default function SettingsHub({ includeStore = true, includeElite = false,
                 <span className="ss-settings-row__copy">
                   <strong>{link.title}</strong>
                 </span>
-                {link.icon === "stats" && <ProBadge />}
                 {link.icon === "elite" && <EliteBadge />}
               </Link>
             ))}

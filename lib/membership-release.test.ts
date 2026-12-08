@@ -9,7 +9,7 @@ test("release access ignores the development membership bridge and preserves exi
   assert.equal(status.enabled, false);
   assert.equal(status.ready, true);
   assert.equal(status.elite, false);
-  for (const feature of ["ride", "stats", "live", "notifications", "paths", "nationwide"] as const) {
+  for (const feature of ["ride", "stats", "live", "notifications", "paths"] as const) {
     assert.equal(await requirePro(feature), true);
     await assertPro(feature);
   }
@@ -18,8 +18,10 @@ test("release access ignores the development membership bridge and preserves exi
 });
 
 test("release adapters cannot activate Elite or purchases through old links and saved testing plans", async () => {
-  assert.equal(await requirePro("elite"), false);
-  await assert.rejects(() => assertPro("elite"));
+  for (const feature of ["elite", "nationwide", "color-mode", "distance-colors"] as const) {
+    assert.equal(await requirePro(feature), false);
+    await assert.rejects(() => assertPro(feature));
+  }
   for (const action of [purchasePro, restorePro, () => setProTestingPlan("elite")]) {
     await assert.rejects(action);
   }

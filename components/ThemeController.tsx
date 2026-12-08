@@ -33,11 +33,13 @@ export function ThemeController() {
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
     window.addEventListener(COLOR_MODE_EVENT, onThemeChange);
     window.addEventListener(DISTANCE_PALETTE_EVENT, onThemeChange);
+    window.addEventListener("oos:pro-tier-changed", onThemeChange);
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
       window.removeEventListener(COLOR_MODE_EVENT, onThemeChange);
       window.removeEventListener(DISTANCE_PALETTE_EVENT, onThemeChange);
+      window.removeEventListener("oos:pro-tier-changed", onThemeChange);
       window.removeEventListener("storage", onStorage);
     };
   }, []);

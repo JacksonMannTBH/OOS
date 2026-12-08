@@ -25,6 +25,7 @@ try {
       calibrations: 0, calibrationAttempts: 0, unstable: false, failure: "",
     };
     const save = () => sessionStorage.setItem("motionFixture", JSON.stringify(state));
+    const summary = ({ route, ...ride }) => ride;
     const position = () => ({ timestamp: Date.now(), coords: { latitude: 47.5, longitude: -122.26,
       accuracy: 5, altitude: null, altitudeAccuracy: null, speed: 15, heading: 0 } });
     window.webkit = { messageHandlers: { bridge: {} } };
@@ -32,7 +33,7 @@ try {
     window.Capacitor = {
       PluginHeaders: [
         { name: "Preferences", methods: methods(["get", "set", "remove"]) },
-        { name: "OOSRideRecorder", methods: methods(["status", "gForceStatus", "start", "finish", "configureMotion", "calibrateMotion", "resetMotionPeaks", "resetGForcePeaks"]) },
+        { name: "OOSRideRecorder", methods: methods(["status", "history", "ride", "gForceStatus", "start", "finish", "configureMotion", "calibrateMotion", "resetMotionPeaks", "resetGForcePeaks"]) },
         { name: "OOSLiveTracking", methods: methods(["status", "start", "stop", "configure"]) },
         { name: "OOSLocation", methods: methods(["clearWatch", "clearHeading"]).concat(["watchPosition", "watchHeading"].map(name => ({ name, rtype: "callback" }))) },
       ],
@@ -45,6 +46,12 @@ try {
         if (plugin === "OOSLocation") return {};
         if (plugin === "OOSLiveTracking") return { supported: true, enabled: false, active: false, message: "" };
         if (plugin !== "OOSRideRecorder") throw new Error(`${plugin}.${method}`);
+        if (method === "history") return { supported: true, rides: state.rides.map(summary) };
+        if (method === "ride") {
+          const ride = state.rides.find(ride => ride.id === args.id);
+          if (!ride) throw new Error("This ride is no longer available.");
+          return { ride: JSON.parse(JSON.stringify(ride)) };
+        }
         if (method === "gForceStatus") {
           state.gForceRequests = (state.gForceRequests ?? 0) + 1;
           return {
@@ -96,9 +103,11 @@ try {
         if (method === "finish") {
           const ride = { ...state.active, endedAt: Date.now() };
           state.rides = [ride]; state.active = null; state.motion.calibrated = false; state.motion.gForceCalibrated = false;
-          save(); return { ride };
+          save(); return { ride: summary(ride) };
         }
-        save(); return JSON.parse(JSON.stringify(state));
+        save();
+        const { rides, ...status } = state;
+        return JSON.parse(JSON.stringify({ ...status, active: state.active ? summary(state.active) : null }));
       },
       nativeCallback: (_plugin, method, _options, callback) => {
         callback(method === "watchHeading" ? { heading: 0 } : { position: position() });

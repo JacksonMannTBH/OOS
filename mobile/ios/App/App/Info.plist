@@ -49,6 +49,8 @@
 	<string>Out Of Sight uses your device heading to orient Ride Mode and motion sensors to estimate calibrated acceleration, braking and cornering G-force during rides. When Lean and Pitch is enabled, motion sensors also estimate your bike's lean and pitch angles for your ride summary.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a ride summary image to your photos when you choose Save Image.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

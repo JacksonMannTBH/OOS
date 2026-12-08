@@ -1,0 +1,5 @@
+{
+  "url": "https://d2izaq511vfml5.cloudfront.net/api",
+  "eventsUrl": "wss://pfmzkvg2gfc73gyqg5iqdquoqi.appsync-realtime-api.us-east-2.amazonaws.com/event/realtime",
+  "eventsHost": "pfmzkvg2gfc73gyqg5iqdquoqi.appsync-api.us-east-2.amazonaws.com"
+}

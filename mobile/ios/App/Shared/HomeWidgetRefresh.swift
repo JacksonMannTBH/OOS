@@ -7,7 +7,6 @@ enum HomeWidgetRefresh {
         let locator = HomeWidgetLocationRequest()
         guard let location = await locator.location(forWidget: forWidget), !Task.isCancelled else { return false }
         // Distance is calculated on-device; the request contains no rider coordinates.
-        let request = AppBackend.aircraftRequest(stateCode: configuration.stateCode)
         let options = URLSessionConfiguration.ephemeral
         options.timeoutIntervalForRequest = 10
         options.timeoutIntervalForResource = 12
@@ -15,6 +14,7 @@ enum HomeWidgetRefresh {
         let session = URLSession(configuration: options)
         defer { session.invalidateAndCancel() }
         do {
+            let request = try await AppBackend.aircraftRequest(stateCode: configuration.stateCode)
             let (data, response) = try await session.data(for: request)
             guard !Task.isCancelled, (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
             let snapshot = try JSONDecoder().decode(RideTrackingSnapshot.self, from: data)

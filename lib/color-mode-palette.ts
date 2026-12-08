@@ -9,7 +9,7 @@ export const MODE_ACCENTS = {
 } as const satisfies Record<TintedColorMode, RGB>;
 
 export const COLOR_MODE_OPTIONS = [
-  { value: "color", label: "Color", swatch: "#f6c431" },
+  { value: "color", label: "Default", swatch: "#f6c431" },
   { value: "monochrome", label: "Black & white", swatch: "#f5f5f5" },
   ...(["red", "blue", "green"] as const).map(value => ({
     value,

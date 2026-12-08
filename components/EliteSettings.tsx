@@ -108,7 +108,7 @@ export function EliteSettings() {
     <p className="ss-elite-caption">Your rider profile is saved for this device. Choose a username before enabling map visibility.</p>
     <SettingsCard title="On the map">
       <label className="ss-elite-toggle">
-        <span><strong>Visible to other riders</strong><small>Appear on everyone’s map while you’re in Ride Mode.</small></span>
+        <span><strong>Visible to other riders</strong><small>Share your name, icon, current ride distance and riding time on wider map views. Rider icons disappear when the map is zoomed in.</small></span>
         <input type="checkbox" role="switch" checked={preferences.visible} disabled={!ready || busy || (!elite && !preferences.visible) || !preferences.username} onChange={event => event.target.checked ? setConfirmSharing(true) : void update({ visible: false })} />
       </label>
       <label className="ss-elite-toggle">
@@ -119,7 +119,7 @@ export function EliteSettings() {
     <SettingsCard title="Username">
       <form className="ss-elite-username" onSubmit={event => void saveUsername(event)}>
         <input ref={usernameInput} aria-label="Username" type="text" value={usernameDraft} disabled={!ready || busy || !elite} maxLength={20} placeholder="Choose your username" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={event => { setUsernameDraft(event.target.value.replace(/[^a-zA-Z0-9_]/g, "")); setUsernameSaved(false); }} aria-describedby="elite-username-help" />
-        <p id="elite-username-help" className="ss-elite-caption">Up to 20 letters, numbers or underscores.</p>
+        <p id="elite-username-help" className="ss-elite-caption">Up to 20 letters, numbers or underscores. Names can be shared by other riders.</p>
         <button type="submit" className="ss-ride-primary ss-elite-username-save" disabled={!ready || busy || !elite || !usernameDraft || usernameDraft === preferences.username} aria-live="polite">{savingUsername ? "Saving…" : usernameSaved ? "Saved" : "Save"}</button>
       </form>
     </SettingsCard>
@@ -140,7 +140,7 @@ export function EliteSettings() {
       <button type="button" className="ss-ride-primary ss-elite-picker-done" onClick={closePicker}>Done</button>
     </RideDialog>}
     {confirmSharing && <RideDialog title="Appear on other riders’ maps?" onClose={()=>setConfirmSharing(false)}>
-      <p>Your precise location, username and icon will be visible to everyone using OOS while you record a ride, including while your screen is locked. You can turn sharing off here at any time.</p>
+      <p>Your precise location, username, icon, current ride distance and riding time will be visible to everyone using OOS while you record a ride, including while your screen is locked. You can turn sharing off here at any time.</p>
       <p>{preferences.shareSpeed ? "Your current speed will also be shared." : "Your speed stays hidden unless you enable speed sharing."}</p>
       <button className="ss-ride-primary" disabled={busy} onClick={()=>{setConfirmSharing(false);void update({visible:true});}}>Enable visibility</button>
       <button className="ss-ride-secondary" onClick={()=>setConfirmSharing(false)}>Keep hidden</button>

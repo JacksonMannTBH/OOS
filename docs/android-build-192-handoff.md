@@ -1,5 +1,11 @@
 # Android handoff — source through phone build 234
 
+**Superseded December 7, 2026:** use
+[`android-build-250-handoff.md`](android-build-250-handoff.md) and branch
+`codex/android-build-250-handoff` for the latest shared features, AWS migration,
+Elite/Google Play work and Android release blockers. The build-234 instructions
+below are historical; their membership exclusions are not the new target.
+
 Updated November 23, 2026. Continue using **`android/build-145`**. The existing
 Android checkout can pull this branch without changing branches. This document
 keeps its original filename so existing handoff links continue to work; it

@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "build:cloud-backend": "node scripts/build-supabase-backend.mjs",
+    "build:riders-backend": "node scripts/build-riders-backend.mjs",
+    "check:riders-backend": "node scripts/check-riders-backend.mjs",
+    "test:riders": "tsx --test cloud-backend/tests/riders.test.ts",
     "trial:adsblol": "tsx scripts/adsblol-trial.ts",
     "trial:adsblol:once": "tsx scripts/adsblol-trial.ts --once",
     "predev": "node scripts/check-env.mjs",
@@ -24,6 +27,7 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@supabase/supabase-js": "^2.110.9",
     "@types/web-push": "^3.6.4",
+    "html2canvas": "^1.4.1",
     "maplibre-gl": "^5.24.0",
     "next": "^14.2.16",
     "react": "^18.3.1",

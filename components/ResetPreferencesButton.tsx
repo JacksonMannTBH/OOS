@@ -4,6 +4,7 @@ import { getDevicePreference, resetDevicePreferences } from "@/lib/device-prefer
 import { useState } from "react";
 import { resetPreferenceCookiesAction } from "@/app/(tabs)/settings/actions";
 import { disableAircraftAlerts } from "@/lib/aircraft-alerts/client";
+import { usesAppleBackend } from "@/lib/apple-backend";
 import { SPEEDOMETER_STORAGE_KEY } from "@/lib/ride-display";
 import { stopLiveTracking } from "@/lib/live-tracking";
 import { stopRiderSharingForReset } from "@/lib/rider-profile-client";
@@ -75,7 +76,8 @@ export function ResetPreferencesButton() {
     try {
       await stopRiderSharingForReset();
       const hasAlertIdentity = Boolean(
-        getDevicePreference(ALERT_DEVICE_ID_KEY),
+        getDevicePreference(ALERT_DEVICE_ID_KEY) ||
+        (usesAppleBackend() && getDevicePreference("oos_aircraft_alert_opt_in") === "1"),
       );
       const hasPushSubscription = await hasBrowserPushSubscription();
       if (hasAlertIdentity || hasPushSubscription) {

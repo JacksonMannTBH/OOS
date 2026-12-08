@@ -1,4 +1,4 @@
-import { assertPro, proSnapshot } from "./pro-access";
+import { assertPro } from "./pro-access";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { assignLiveTrackingToRide, stopRideLiveTracking } from "./live-tracking";
 import { readRideAnglesEnabled } from "./ride-motion-settings";
@@ -78,11 +78,12 @@ export type RideLifetimeStats = {
   longestDistanceMeters: number | null;
   longestDurationSeconds: number;
 };
+export type RecordedRideSummary = Omit<RecordedRide, "route">;
+export type RideHistoryStatus = { supported: boolean; rides: RecordedRideSummary[] };
 export type RideRecorderStatus = {
   supported: boolean;
   consentRequired: boolean;
-  active: RecordedRide | null;
-  rides: RecordedRide[];
+  active: RecordedRideSummary | null;
   receivingLocation: boolean;
   message: string;
   motion?: RideMotionStatus;
@@ -91,6 +92,8 @@ export type RideRecorderStatus = {
 export const RIDE_RECORDING_CHANGED = "oos:ride-recording";
 const recorder = registerPlugin<{
   status(): Promise<RideRecorderStatus>;
+  history(): Promise<RideHistoryStatus>;
+  ride(options: { id: string }): Promise<{ ride: RecordedRide }>;
   gForceStatus(): Promise<RideGForceStatus>;
   leanStatus(): Promise<RideLeanStatus>;
   start(options: { consent: boolean; recordAngles: boolean }): Promise<RideRecorderStatus>;
@@ -98,7 +101,7 @@ const recorder = registerPlugin<{
   calibrateMotion(options: { rideId: string }): Promise<RideMotionStatus>;
   resetMotionPeaks(options: { rideId: string }): Promise<RideRecorderStatus>;
   resetGForcePeaks(options: { rideId: string }): Promise<RideRecorderStatus>;
-  finish(options: { id: string }): Promise<{ ride: RecordedRide }>;
+  finish(options: { id: string }): Promise<{ ride: RecordedRideSummary }>;
   delete(options: { id: string }): Promise<RideRecorderStatus>;
 }>("OOSRideRecorder");
 
@@ -108,7 +111,16 @@ export function hasRideRecorder(): boolean {
 function changed() { window.dispatchEvent(new Event(RIDE_RECORDING_CHANGED)); }
 export async function getRideRecorderStatus(): Promise<RideRecorderStatus> {
   if (hasRideRecorder()) return recorder.status();
-  return { supported: false, consentRequired: false, active: null, rides: [], receivingLocation: false, message: "" };
+  return { supported: false, consentRequired: false, active: null, receivingLocation: false, message: "" };
+}
+
+export async function getRideHistory(): Promise<RideHistoryStatus> {
+  return hasRideRecorder() ? recorder.history() : { supported: false, rides: [] };
+}
+
+export async function getRecordedRide(id: string): Promise<RecordedRide> {
+  if (!hasRideRecorder()) throw new Error("Ride summaries are available in the OOS iPhone app.");
+  return (await recorder.ride({ id })).ride;
 }
 
 export async function getRideGForceStatus(): Promise<RideGForceStatus> {
@@ -120,13 +132,13 @@ export async function getRideLeanStatus(): Promise<RideLeanStatus> {
   return { supported: false, calibrated: false, receiving: false, reading: null, peaks: null, recordingPeaks: false, message: "" };
 }
 export async function startRideRecording(consent = false, startedLiveTracking = false): Promise<RideRecorderStatus> {
-  if (proSnapshot().enabled && !(await getRideRecorderStatus()).active) await assertPro("ride");
+  await assertPro("ride");
   const status = await recorder.start({ consent, recordAngles: readRideAnglesEnabled() });
   if (startedLiveTracking && status.active) await assignLiveTrackingToRide(status.active.id);
   changed();
   return status;
 }
-export async function finishRideRecording(id: string): Promise<RecordedRide> {
+export async function finishRideRecording(id: string): Promise<RecordedRideSummary> {
   await stopRideLiveTracking(id);
   const { ride } = await recorder.finish({ id });
   changed();

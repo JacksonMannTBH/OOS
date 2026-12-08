@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import nextDynamic from "next/dynamic";
 import { LogoMark } from "./brand/Logo";
 import { EMPTY_AIRCRAFT_SNAPSHOT, useAircraft } from "@/lib/hooks/useAircraft";
@@ -19,7 +20,6 @@ import { isVisibleFlight } from "@/lib/aircraft-freshness";
 import { LiveTrackingButton } from "./LiveTrackingButton";
 import { HomeBackground } from "./HomeBackground";
 import { RideHistory } from "./RideHistory";
-import { SubscriptionAnnouncement } from "./SubscriptionAnnouncement";
 import type { Aircraft, Snapshot } from "@/lib/types";
 
 const HomeMapPreview = nextDynamic(() => import("./HomeMapPreview"), { ssr: false });
@@ -112,7 +112,6 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
       >
         <div className="ss-home-scroll">
         <div className="ss-home-overview">
-        <SubscriptionAnnouncement />
         <LiveTrackingButton mockOn={mockOn} style={{
           position: "absolute", top: "var(--ss-home-control-top, calc(env(safe-area-inset-top, 0px) + 12px))",
           left: "var(--ss-home-control-side, clamp(14px, 5vw, 20px))", zIndex: 3,
@@ -150,15 +149,16 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
             WebkitTapHighlightColor: "transparent",
           }}
         >
-          <LogoMark
-            height="100%"
-            width="100%"
-            variant={
-              visibleFlights.length > 0
-                ? "open"
-                : "closed"
-            }
-          />
+          {visibleFlights.length > 0 ? <Image
+            src="/icons/active-air-support-eye.gif"
+            alt=""
+            aria-hidden="true"
+            width={480}
+            height={320}
+            priority
+            unoptimized
+            style={{ display: "block", width: "100%", height: "100%", objectFit: "contain" }}
+          /> : <LogoMark height="100%" width="100%" variant="closed" />}
         </Link>
         <HomeActiveAircraft aircraft={visibleFlights} nearest={nearestVisible} statusColor={statusColor} mockParam={mockParam} />
         </div>

@@ -22,11 +22,12 @@ export default function Settings() {
     proAction={plan.enabled && plan.ready && <>
       {plan.elite ? freeButton : <div className="ss-membership-banner">
         <button type="button" className="ss-settings-pro-button" aria-label="Out Of Sight Membership" aria-haspopup="dialog"
-          onClick={() => openPro(plan.pro ? "elite" : undefined)}>
+          onClick={() => openPro("elite")}>
           <strong>Out Of Sight Membership</strong>
           <span className="ss-membership-banner-features">
-            <span>Takeoff alerts &amp; Live Tracking</span><span>Ride Mode &amp; ride summaries</span>
-            <span>Aircraft flight paths</span><span>Rider profiles</span>
+            <span>Rider profiles &amp; custom icons</span>
+            <span>Map visibility &amp; Speed Sharing</span>
+            <span>Nationwide Map &amp; custom colors</span>
           </span>
         </button>
         {freeButton}

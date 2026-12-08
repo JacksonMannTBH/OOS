@@ -2,6 +2,11 @@ import UIKit
 import Capacitor
 import FirebaseCore
 import FirebaseMessaging
+import FirebaseAppCheck
+
+private final class OOSAttestFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? { AppAttestProvider(app: app) }
+}
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate {
@@ -13,6 +18,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate {
         // Do not create a messaging identifier until the user opts into alerts.
         if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist", inDirectory: "Configuration"),
            let options = FirebaseOptions(contentsOfFile: path) {
+            AppCheck.setAppCheckProviderFactory(OOSAttestFactory())
             FirebaseApp.configure(options: options)
             Messaging.messaging().isAutoInitEnabled = false
             Messaging.messaging().delegate = self
@@ -65,7 +71,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate {
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
-        #if DEBUG
+        #if DEBUG || OOS_ELITE
         RiderSharingSession.shared.endRide()
         #endif
         if #available(iOS 16.2, *) { LiveTrackingSession.shared.stopForApplicationTermination() }

@@ -1,7 +1,6 @@
 "use client";
 
 import { requirePro } from "@/lib/pro-access";
-import { ProBadge } from "./ProAccess";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SS_TOKENS } from "@/lib/tokens";
@@ -108,7 +107,6 @@ export function TakeOffButton({ variant = "hero", style, children }: Props) {
       }}
     >
       {children ?? <span>{busy ? "Starting Ride…" : label}</span>}
-      {!status?.active && variant !== "map" && <ProBadge />}
     </button>
     {error && !confirm && (variant === "map"
       ? <RideDialog title="Could not start ride" onClose={() => setError("")}>

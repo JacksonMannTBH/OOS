@@ -2,20 +2,26 @@ import UIKit
 import StoreKit
 import Capacitor
 
-// Membership preview only. Paid billing and server enforcement are not enabled.
-#if DEBUG
+#if DEBUG || OOS_ELITE
+
+// StoreKit purchases are verified again by AWS before rider sharing is enabled.
 
 @objc(OOSProPlugin)
 public class ProSubscriptionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "OOSProPlugin"
     public let jsName = "OOSPro"
-    public let pluginMethods: [CAPPluginMethod] = [
+    public let pluginMethods: [CAPPluginMethod] = {
+        var methods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setTestingPlan", returnType: CAPPluginReturnPromise)
-    ]
+        CAPPluginMethod(name: "manage", returnType: CAPPluginReturnPromise)
+        ]
+        #if DEBUG
+        methods.append(CAPPluginMethod(name: "setTestingPlan", returnType: CAPPluginReturnPromise))
+        #endif
+        return methods
+    }()
     @objc func status(_ call: CAPPluginCall) {
         Task { @MainActor in
             await ProSubscriptionSession.shared.refresh()
@@ -31,9 +37,7 @@ public class ProSubscriptionPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func restore(_ call: CAPPluginCall) {
         Task { @MainActor in
             do {
-                try await AppStore.sync()
-                ProSubscriptionSession.shared.useStoreEntitlements()
-                await ProSubscriptionSession.shared.refresh()
+                try await ProSubscriptionSession.shared.restore()
                 call.resolve(ProSubscriptionSession.shared.payload)
             } catch { call.reject(error.localizedDescription) }
         }
@@ -47,11 +51,12 @@ public class ProSubscriptionPlugin: CAPPlugin, CAPBridgedPlugin {
             catch { call.reject(error.localizedDescription) }
         }
     }
+    #if DEBUG
     @objc func setTestingPlan(_ call: CAPPluginCall) {
         Task { @MainActor in
             #if DEBUG
-            guard let plan = call.getString("plan"), ["free", "pro", "elite", "store"].contains(plan) else {
-                call.reject("Choose Free, Pro, or Elite."); return
+            guard let plan = call.getString("plan"), ["free", "elite", "store"].contains(plan) else {
+                call.reject("Choose Free or Elite."); return
             }
             ProSubscriptionSession.shared.setTestingPlan(plan)
             await ProSubscriptionSession.shared.refresh()
@@ -61,128 +66,146 @@ public class ProSubscriptionPlugin: CAPPlugin, CAPBridgedPlugin {
             #endif
         }
     }
+    #endif
 }
 
 @MainActor
 final class ProSubscriptionSession {
     static let shared = ProSubscriptionSession()
-    static let productID = "live.outofsight.pro.monthly"
-    private(set) var pro = false
+    static let productID = "live.outofsight.elite.monthly"
     private(set) var elite = false
     private var product: Product?
-    private var trialEligible = false
     private var expiration: Date?
+    private var serverExpiration: Date?
+    private var lastSyncedTransaction: UInt64?
+    private var lastSync = Date.distantPast
+    private var syncFailed = false
     private var updates: Task<Void, Never>?
     private var foregroundObserver: NSObjectProtocol?
     private var expirationTask: Task<Void, Never>?
+    private var refreshing: Task<Void, Never>?
     private var purchasing = false
     private let testingKey = "oos.pro.development.plan"
     private var testingPlan: String {
         #if DEBUG
-        return UserDefaults.standard.string(forKey: testingKey) ?? "free"
+        return UserDefaults.standard.string(forKey: testingKey) ?? "store"
         #else
         return "store"
         #endif
     }
     private init() {
-        // Owner-controlled device launch option; no membership controls are added to the UI.
-        if let requestedPlan = ProcessInfo.processInfo.environment["OOS_DEVELOPMENT_MEMBERSHIP"],
-           ["free", "pro", "elite"].contains(requestedPlan) {
-            UserDefaults.standard.set(requestedPlan, forKey: testingKey)
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: testingKey) == "pro" {
+            UserDefaults.standard.set("free", forKey: testingKey)
         }
+        if let plan = ProcessInfo.processInfo.environment["OOS_DEVELOPMENT_MEMBERSHIP"], ["free", "elite", "store"].contains(plan) {
+            UserDefaults.standard.set(plan, forKey: testingKey)
+        }
+        #endif
         updates = Task { [weak self] in
             for await result in StoreKit.Transaction.updates {
                 guard let self else { return }
                 if case .verified(let transaction) = result, transaction.productID == Self.productID {
-                    await transaction.finish()
+                    do {
+                        try await self.synchronize(result)
+                        await transaction.finish()
+                    } catch { self.syncFailed = true }
                 }
                 await self.refresh()
             }
         }
         foregroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
             object: nil, queue: .main) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
-        Task { [weak self] in self?.product = try? await Product.products(for: [Self.productID]).first }
-    }
-    func useStoreEntitlements() {
-        #if DEBUG
-        UserDefaults.standard.set("store", forKey: testingKey)
-        #endif
     }
     #if DEBUG
     func setTestingPlan(_ plan: String) { UserDefaults.standard.set(plan, forKey: testingKey) }
     #endif
 
+    // Neither signed purchase proofs nor the installation capability enter JavaScript.
+    private func synchronize(_ result: VerificationResult<StoreKit.Transaction>) async throws {
+        guard case .verified(let transaction) = result, transaction.productID == Self.productID else {
+            throw failure("The purchase could not be verified.")
+        }
+        _ = try await RiderSharingSession.shared.request(method: "POST", path: "profile")
+        let response = try await RiderSharingSession.shared.request(method: "POST", path: "subscription", body: ["signedTransaction": result.jwsRepresentation])
+        guard let profile = response["profile"] as? [String: Any] else { throw failure("Elite activation is temporarily unavailable. Please try Restore Purchases.") }
+        serverExpiration = (profile["eliteUntil"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        RiderSharingSession.shared.apply(profile: profile)
+        lastSyncedTransaction = transaction.id; lastSync = Date(); syncFailed = false
+    }
     func refresh() async {
+        if let refreshing { await refreshing.value; return }
+        let task = Task { await performRefresh() }
+        refreshing = task
+        await task.value
+        refreshing = nil
+    }
+    private func performRefresh() async {
+        if product == nil { product = try? await Product.products(for: [Self.productID]).first }
         var entitled = false
-        var expiry: Date?
-        // currentEntitlements includes subscriptions in Apple's billing grace
-        // period and excludes revoked/refunded purchases. Never trust JS flags.
         for await result in StoreKit.Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result,
-                  transaction.productID == Self.productID,
+            guard case .verified(let transaction) = result, transaction.productID == Self.productID,
                   transaction.revocationDate == nil, !transaction.isUpgraded else { continue }
-            entitled = true
-            expiry = transaction.expirationDate
+            if lastSyncedTransaction != transaction.id || Date().timeIntervalSince(lastSync) >= 300 || syncFailed {
+                do { try await synchronize(result); await transaction.finish() }
+                catch { syncFailed = true }
+            }
+            entitled = (serverExpiration ?? .distantPast) > Date()
         }
+        elite = entitled
+        expiration = entitled ? serverExpiration : nil
         #if DEBUG
-        if testingPlan != "store" { entitled = testingPlan == "pro" || testingPlan == "elite"; expiry = nil }
+        if testingPlan != "store" { elite = testingPlan == "elite"; expiration = nil }
         #endif
-        // Only advertise the configured one-week free trial to eligible accounts.
-        trialEligible = false
-        if let subscription = product?.subscription,
-           let offer = subscription.introductoryOffer,
-           offer.paymentMode == .freeTrial,
-           offer.periodCount == 1,
-           ((offer.period.unit == .week && offer.period.value == 1) ||
-            (offer.period.unit == .day && offer.period.value == 7)) {
-            trialEligible = await subscription.isEligibleForIntroOffer
-        }
-        elite = testingPlan == "elite"
-        pro = entitled
-        expiration = expiry
+        RiderSharingSession.shared.setMembership(elite)
         expirationTask?.cancel()
-        if let expiry, expiry > Date() {
-            let delay = min(expiry.timeIntervalSinceNow + 1, 86400)
+        if let expiration, expiration > Date() {
+            let delay = min(expiration.timeIntervalSinceNow + 1, 86400)
             expirationTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(max(1, delay) * 1_000_000_000))
                 guard !Task.isCancelled else { return }
                 await self?.refresh()
             }
         }
-        if !pro, #available(iOS 16.2, *) {
-            await LiveTrackingSession.shared.stop()
-        }
-        // An existing ride can always be finished. New rides require access.
     }
-
     var payload: [String: Any] {
-        var value: [String: Any] = ["ready": true, "pro": pro, "elite": elite, "development": false,
+        var value: [String: Any] = ["ready": true, "pro": elite, "elite": elite, "development": false,
             "testingPlan": testingPlan, "productAvailable": product != nil && testingPlan == "store",
-            "trialEligible": trialEligible,
-            "displayPrice": product?.displayPrice as Any? ?? NSNull(),
+            "trialEligible": false, "displayPrice": product?.displayPrice as Any? ?? NSNull(),
             "expiresAt": expiration.map { $0.timeIntervalSince1970 * 1000 } as Any? ?? NSNull()]
         #if DEBUG
-        value["development"] = true
+        value["development"] = testingPlan != "store"
         #endif
         return value
     }
-
+    func restore() async throws {
+        try await AppStore.sync()
+        #if DEBUG
+        UserDefaults.standard.set("store", forKey: testingKey)
+        #endif
+        lastSync = .distantPast
+        await refresh()
+        if syncFailed { throw failure("Apple restored your purchase, but Elite activation could not finish. Please try again.") }
+    }
     func purchase() async throws -> [String: Any] {
         guard !purchasing else { throw failure("A purchase is already in progress.") }
-        // Never allow the preview controls to accidentally initiate billing.
         guard testingPlan == "store" else { throw failure("Choose StoreKit testing to test an Apple purchase.") }
         purchasing = true
         defer { purchasing = false }
-        let products = try await Product.products(for: [Self.productID])
-        guard let product = products.first, product.type == .autoRenewable else {
-            throw failure("Subscriptions are not configured for this build yet.")
+        guard let product = try await Product.products(for: [Self.productID]).first, product.type == .autoRenewable else {
+            throw failure("Subscriptions are temporarily unavailable. Please try again.")
         }
         self.product = product
-        switch try await product.purchase() {
+        let response = try await RiderSharingSession.shared.request(method: "POST", path: "profile")
+        guard let profile = response["profile"] as? [String: Any], let id = profile["id"] as? String,
+              let accountToken = UUID(uuidString: id) else { throw failure("Elite could not prepare your purchase. Please try again.") }
+        switch try await product.purchase(options: [.appAccountToken(accountToken)]) {
         case .success(let result):
             guard case .verified(let transaction) = result, transaction.productID == Self.productID else {
-                throw failure("The purchase could not be verified. Please restore purchases or try again.")
+                throw failure("The purchase could not be verified. Please try Restore Purchases.")
             }
+            do { try await synchronize(result) }
+            catch { throw failure("Apple completed your purchase. Elite activation is still pending; please try Restore Purchases. You will not be charged again.") }
             await transaction.finish()
             await refresh()
             return payload
@@ -194,7 +217,7 @@ final class ProSubscriptionSession {
         }
     }
     private func failure(_ message: String) -> NSError {
-        NSError(domain: "OOS.Pro", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        NSError(domain: "OOS.Elite", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
 

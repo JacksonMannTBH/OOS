@@ -1,16 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import iosBackend from "../mobile/ios-backend.json";
 
 // Exercise the public alert flows with a fake Capacitor bridge. No device tokens
 // or production services are used by these tests.
 test("iOS alerts use FCM, refresh tokens, and serialize disabling safely", async (t) => {
   Object.defineProperty(globalThis, "CapacitorCustomPlatform", { configurable: true, value: { name: "ios" } });
-  const storage = new Map<string, string>();
+  const storage = new Map<string, string>([["oos_aircraft_alert_device_id", "legacy-installation"]]);
   Object.defineProperty(globalThis, "window", { configurable: true, value: {
     localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) },
   } });
   const { registerPlugin } = await import("@capacitor/core");
-  const nativePreferences = new Map<string, string>();
+  const nativePreferences = new Map<string, string>(storage);
+  let tokenFailure = false;
+  // Notifications remain available with the native membership bridge on the Free plan.
+  registerPlugin("OOSPro", { ios: { status: async () => ({ ready: true, pro: false, elite: false }) } });
+  registerPlugin("OOSBackend", { ios: {
+    installation: async () => ({ id: "aws-installation", token: "installation-proof" }),
+    token: async () => {
+      if (tokenFailure) throw new Error("Apple verification unavailable");
+      return { token: "app-attest-proof" };
+    },
+  } });
   registerPlugin("Preferences", { ios: {
     get: async ({ key }: { key: string }) => ({ value: nativePreferences.get(key) ?? null }),
     set: async ({ key, value }: { key: string; value: string }) => { nativePreferences.set(key, value); },
@@ -47,7 +58,14 @@ test("iOS alerts use FCM, refresh tokens, and serialize disabling safely", async
   let failDelete = false;
   const postedTokens: string[] = [];
   const postedPreferences: Array<{ stateCode: string; excludedAircraftByState: { CA?: string[] } }> = [];
+  let networkRequests = 0;
   t.mock.method(globalThis, "fetch", async (url: string, options?: RequestInit) => {
+    networkRequests++;
+    assert(url.startsWith(iosBackend.url + "/aircraft-alerts/"));
+    const headers = new Headers(options?.headers);
+    assert.equal(headers.get("X-Firebase-AppCheck"), "app-attest-proof");
+    assert.equal(headers.get("X-Installation-Token"), "installation-proof");
+    assert.equal(headers.has("apikey"), false);
     const method = options?.method ?? "GET";
     if (method === "GET") {
       assert.match(url, /transport=fcm/);
@@ -67,6 +85,10 @@ test("iOS alerts use FCM, refresh tokens, and serialize disabling safely", async
     }
     return Response.json({ ok: true });
   });
+  Object.assign(window, { location: { href: "capacitor://localhost/settings/alerts" }, fetch: globalThis.fetch });
+  const { connectBackend } = await import("../mobile/frontend/network");
+  connectBackend();
+  t.mock.method(globalThis, "fetch", window.fetch);
   const client = await import("./aircraft-alerts/client");
   await t.test("missing iPhone setup blocks enrollment before permission or token registration", async () => {
     const status = await client.readAircraftAlertStatus();
@@ -162,4 +184,11 @@ test("iOS alerts use FCM, refresh tokens, and serialize disabling safely", async
   await assert.rejects(client.enableAircraftAlerts({ stateCode: "WA" }), /not_configured/);
   assert.equal(enabled, false);
   assert.equal(listeners.size, 0);
+
+  await t.test("Apple verification failure never falls back to the old backend", async () => {
+    const before = networkRequests;
+    tokenFailure = true;
+    await assert.rejects(client.readAircraftAlertStatus(), /Apple verification unavailable/);
+    assert.equal(networkRequests, before);
+  });
 });

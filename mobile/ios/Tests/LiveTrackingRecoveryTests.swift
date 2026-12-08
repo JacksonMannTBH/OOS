@@ -30,6 +30,16 @@ enum LiveTrackingRecoveryTests {
         }
         check("missing activities do not silently start a new session") {
             require(LiveTrackingRecovery.activityID(session: saved, activities: []) == nil, "No new activity after system removal")
+            require(LiveTrackingRecovery.activityID(session: nil, activities: []) == nil, "A fresh install cannot invent an activity")
+            require(LiveTrackingRecovery.activityID(session: nil, activities: [ended]) == nil, "Missing preferences do not revive a dismissed activity")
+        }
+        check("every stop reason blocks recovery after reopening or preference synchronization") {
+            for reason in [LiveTrackingStopReason.userStop, .appClosed, .systemEnded, .systemDismissed] {
+                let stopped = SavedLiveTrackingSession(enabled: false, activityID: "existing",
+                    configuration: config, startedAt: now, stopReason: reason.rawValue)
+                require(LiveTrackingRecovery.activityID(session: stopped, activities: [existing, newer, ended]) == nil,
+                    "A leftover notification must not override \(reason.rawValue)")
+            }
         }
         check("user stops and app closure request removal, respecting system-ended retention") {
             require(LiveTrackingStopReason.userStop.shouldRemoveActivity, "Explicit Stop removes")
@@ -67,6 +77,7 @@ enum LiveTrackingRecoveryTests {
         try check("missing or corrupt persistence never invents a running session or blocks recovery") {
             try Data("invalid".utf8).write(to: store.directory.appendingPathComponent("session.json"))
             require(store.load() == nil, "Bad file is not enabled")
+            require(LiveTrackingRecovery.activityID(session: store.load(), activities: []) == nil, "Corrupt persistence alone cannot start tracking")
             require(LiveTrackingRecovery.activityID(session: store.load(), activities: [existing]) == "existing", "Actual updatable activity can recover")
             try Data("invalid".utf8).write(to: store.directory.appendingPathComponent("events.json"))
             store.record("activity_recovered")

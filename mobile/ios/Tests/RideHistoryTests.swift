@@ -262,6 +262,34 @@ enum RideHistoryTests {
             precondition(stats.payload["topSpeedMps"] is NSNull)
             precondition(stats.payload["longestDistanceMeters"] is NSNull)
         }
+        try check("status stays small with long active and saved routes while full detail preserves geometry") {
+            let points = (0..<7200).map { i in
+                RideRoutePoint(latitude: 47 + Double(i) * 0.00001, longitude: -122,
+                               startsSegment: i == 0 || i == 3600)
+            }
+            var active = RecordedRide(id: "active", startedAt: base, updatedAt: base + 7200_000,
+                                      distanceMeters: 50_000, topSpeedMps: 25, sampleCount: 7200, route: [])
+            let small = RideArchive(consentGiven: true, active: active).statusPayload
+            active.route = points
+            var saved = active
+            saved.id = "saved"
+            saved.endedAt = saved.updatedAt
+            let archive = RideArchive(consentGiven: true, active: active, rides: Array(repeating: saved, count: 10))
+            let status = archive.statusPayload
+            let bytes = try JSONSerialization.data(withJSONObject: status, options: [.sortedKeys])
+            let smallBytes = try JSONSerialization.data(withJSONObject: small, options: [.sortedKeys])
+            precondition(bytes == smallBytes)
+            precondition(bytes.count < 2048 && status["rides"] == nil)
+            let running = status["active"] as! [String: Any]
+            precondition(running["id"] as? String == "active" && running["route"] == nil)
+            precondition(running["distanceMeters"] as? Double == 50_000)
+            precondition(running["durationSeconds"] as? Double == 7200)
+            precondition(saved.summaryPayload["route"] == nil)
+            let full = saved.payload["route"] as! [[String: Any]]
+            precondition(full.count == points.count && full[3600]["startsSegment"] as? Bool == true)
+            let decoded = try JSONDecoder().decode(RideArchive.self, from: JSONEncoder().encode(archive))
+            precondition(decoded == archive)
+        }
         print("\(passed) ride-history tests passed")
     }
 }

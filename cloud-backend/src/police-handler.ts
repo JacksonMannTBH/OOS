@@ -13,7 +13,7 @@ export async function lookupPoliceState(lat: number, lon: number): Promise<strin
   return stateCodeFromCensusResponse(await response.json());
 }
 
-export function createPoliceHandler(env: Env, rpc: Rpc, lookup: StateLookup = lookupPoliceState) {
+export function createPoliceHandler(env: Env, rpc: Rpc, lookup: StateLookup = lookupPoliceState, verifiedClient?: (request: Request) => boolean) {
   return async (request: Request): Promise<Response> => {
     const origin = request.headers.get("origin");
     const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
@@ -24,10 +24,14 @@ export function createPoliceHandler(env: Env, rpc: Rpc, lookup: StateLookup = lo
     headers.set("Access-Control-Allow-Headers", "apikey, content-type");
     headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    let keys: unknown;
-    try { keys = JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") ?? "{}"); } catch { return reply({ error: "unavailable" }, 503); }
-    if (!keys || typeof keys !== "object" || !Object.values(keys).some(k => typeof k === "string" && k.startsWith("sb_publishable_") && k === request.headers.get("apikey"))) {
-      return reply({ error: "invalid_client_key" }, 401);
+    if (verifiedClient) {
+      if (!verifiedClient(request)) return reply({ error: "invalid_app" }, 401);
+    } else {
+      let keys: unknown;
+      try { keys = JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") ?? "{}"); } catch { return reply({ error: "unavailable" }, 503); }
+      if (!keys || typeof keys !== "object" || !Object.values(keys).some(k => typeof k === "string" && k.startsWith("sb_publishable_") && k === request.headers.get("apikey"))) {
+        return reply({ error: "invalid_client_key" }, 401);
+      }
     }
     try {
       if (request.method === "GET") {

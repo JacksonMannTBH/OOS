@@ -53,6 +53,12 @@ distance indicators in Home, Ride Mode, Live Activities, and CarPlay. Color Mode
 controls the app's accent separately; choosing a palette keeps your distance
 bands unchanged.
 
+<!-- membership-preview:start -->
+**Nationwide Map**, **Color Mode**, and **Distance colors** require Elite.
+Without Elite, the map uses your selected state, Color Mode uses Default, and
+distance colors use Classic. Your saved choices return when Elite is active again.
+<!-- membership-preview:end -->
+
 On iPhone, **Start Ride** records top speed, estimated distance in miles, and
 duration after you confirm recording and allow Precise Location. Recording
 continues while the screen is locked or you use another app. **Resume Ride**
@@ -70,10 +76,16 @@ Ride recording works independently of aircraft Live Tracking. Stop each session
 to end its background location use. Ride recording does not require internet;
 aircraft data and map tiles still do.
 
+Open a ride summary and tap **Share** to preview an Out Of Sight image. Choose
+**Story** or **Post**, decide whether to include the route and top speed, then
+tap **Share image**. On iPhone, use the share sheet to send or save the image.
+Share cards are created on your phone and work offline.
+
 <!-- membership-preview:start -->
 Elite members can choose a username and icon in **Elite Settings**, then enable
 **Visible to other riders** to appear on other users’ maps during a recorded
-ride. Confirming visibility shares your precise current location, including
+ride. Confirming visibility shares your username, icon, current ride distance,
+riding time and precise current location, including
 while the screen is locked. **Share current speed** separately controls whether
 other riders can see your MPH. End Ride or turning visibility off removes your
 marker. If your connection is lost, the marker disappears within 45 seconds.
@@ -201,7 +213,8 @@ fuel, fuel quantity, reserve planning, or telemetry from the aircraft.
 
 The server stores aircraft observations, catalog data, state-level push
 subscriptions, and notification delivery history. <!-- membership-preview:start -->With Elite rider sharing
-enabled, it also stores your rider profile and latest shared position during
+enabled, it also stores your rider profile, current ride distance and riding
+time, and latest shared position during
 an active ride. It does not store a history of shared positions. <!-- membership-preview:end -->Other map and
 Ride Mode location calculations happen on your device. Map providers receive requests for the area you view.
 If no state has been selected, the map sends one location fix through our server

@@ -10,7 +10,7 @@ const cases = [
   { name: "current member", ready: true, pro: true, trialEligible: true, expected: false },
 ];
 for (const entry of cases) {
-  test(`Pro trial: ${entry.name}`, () => {
+  test(`Membership trial: ${entry.name}`, () => {
     for (const development of [false, true]) {
       const status = { ...entry, development };
       assert.equal(proTrialAvailable(status), entry.expected);

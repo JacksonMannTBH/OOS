@@ -137,16 +137,18 @@ class OOSBridgeViewController: CAPBridgeViewController {
     }
 
     override func capacitorDidLoad() {
-        #if DEBUG
+        #if DEBUG || OOS_ELITE
         bridge?.registerPluginInstance(ProSubscriptionPlugin())
         bridge?.registerPluginInstance(RiderSharingPlugin())
         #endif
         bridge?.registerPluginInstance(SharedLocationPlugin())
         bridge?.registerPluginInstance(ScreenAwakePlugin())
         bridge?.registerPluginInstance(SoundEffectsPlugin())
+        bridge?.registerPluginInstance(RideSharePlugin())
         bridge?.registerPluginInstance(LiveTrackingPlugin())
         bridge?.registerPluginInstance(RideRecorderPlugin())
         bridge?.registerPluginInstance(NotificationSetupPlugin())
+        bridge?.registerPluginInstance(AWSBackendPlugin())
     }
 
     override func viewDidLoad() {

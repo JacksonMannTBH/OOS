@@ -34,10 +34,6 @@ public class LiveTrackingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             guard #available(iOS 16.2, *) else { call.reject("Live tracking requires iOS 16.2 or later."); return }
             do {
-                #if DEBUG
-                await ProSubscriptionSession.shared.refresh()
-                guard ProSubscriptionSession.shared.pro else { call.reject("OOS Pro is required for Live Tracking."); return }
-                #endif
                 let config = try self.configuration(call)
                 HomeWidgetAppUpdater.shared.configure(config,
                     colorMode: OOSColorMode(rawValue: call.getString("colorMode") ?? "") ?? .color,
@@ -339,7 +335,6 @@ final class LiveTrackingSession: NSObject, @preconcurrency CLLocationManagerDele
         guard request == nil, Date().timeIntervalSince(lastFetch) >= 15 else { return }
         lastFetch = Date()
         // Distance is calculated on-device; the request contains no rider coordinates.
-        let aircraftRequest = AppBackend.aircraftRequest(stateCode: config.stateCode)
         let stateCode = config.stateCode
         let fetchID = UUID()
         requestID = fetchID
@@ -354,6 +349,7 @@ final class LiveTrackingSession: NSObject, @preconcurrency CLLocationManagerDele
                 if self.requestID == fetchID { self.request = nil; self.requestID = nil }
             }
             do {
+                let aircraftRequest = try await AppBackend.aircraftRequest(stateCode: stateCode)
                 let (data, response) = try await self.network.data(for: aircraftRequest)
                 guard !Task.isCancelled, self.sessionID == id, self.requestID == fetchID,
                       self.configuration?.stateCode == stateCode,

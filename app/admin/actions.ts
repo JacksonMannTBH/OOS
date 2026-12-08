@@ -15,7 +15,6 @@ import {
   restoreBackup,
 } from "@/lib/registry";
 import { invalidateSnapshot } from "@/lib/snapshot";
-import { setSpeedWarningEnabled } from "@/lib/flags";
 import { FLEET } from "@/lib/seed";
 import type { FleetEntry, FleetRole, RoleConfidence } from "@/lib/types";
 
@@ -213,17 +212,6 @@ export async function deleteTailAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/about");
   redirect(bouncePath(undefined, tail));
-}
-
-export async function setSpeedWarningFlagAction(formData: FormData) {
-  requireAdmin();
-  // Checkbox inputs only post when checked, so absence = false.
-  const enabled = formData.get("enabled") === "on";
-  await setSpeedWarningEnabled(enabled);
-  revalidatePath("/admin");
-  // No path revalidation needed for the flag itself — it's read live in
-  // the (tabs) layout server fetch on each request.
-  redirect(bouncePath(undefined, enabled ? "warn_on" : "warn_off"));
 }
 
 export async function syncSeedRegistryAction() {

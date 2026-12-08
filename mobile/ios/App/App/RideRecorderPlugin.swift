@@ -1,7 +1,7 @@
 import UIKit
 import CoreLocation
 import CoreMotion
-import Capacitor
+@preconcurrency import Capacitor
 
 @objc(OOSRideRecorderPlugin)
 public class RideRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -9,6 +9,8 @@ public class RideRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "OOSRideRecorder"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "history", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ride", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "gForceStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "leanStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
@@ -26,6 +28,25 @@ public class RideRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
             catch { call.reject(error.localizedDescription) }
         }
     }
+    @objc func history(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            do { call.resolve(try RideRecordingSession.shared.history()) }
+            catch { call.reject(error.localizedDescription) }
+        }
+    }
+    @objc func ride(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("Missing ride identifier."); return }
+        Task { @MainActor in
+            do {
+                let ride = try RideRecordingSession.shared.savedRide(id: id)
+                // The selected ride is an immutable value snapshot. Build and serialize
+                // its potentially large route away from the UI thread.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    call.resolve(["ride": ride.payload])
+                }
+            } catch { call.reject(error.localizedDescription) }
+        }
+    }
     @objc func gForceStatus(_ call: CAPPluginCall) {
         Task { @MainActor in
             call.resolve(RideRecordingSession.shared.gForceStatus())
@@ -34,12 +55,6 @@ public class RideRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func start(_ call: CAPPluginCall) {
         Task { @MainActor in
             do {
-                #if DEBUG
-                if try RideRecordingSession.shared.status()["active"] is NSNull {
-                    await ProSubscriptionSession.shared.refresh()
-                    guard ProSubscriptionSession.shared.pro else { call.reject("OOS Pro is required to start a ride."); return }
-                }
-                #endif
                 try RideRecordingSession.shared.start(consent: call.getBool("consent") ?? false,
                     recordAngles: call.getBool("recordAngles") ?? false)
                 call.resolve(try RideRecordingSession.shared.status())
@@ -54,7 +69,7 @@ public class RideRecorderPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func finish(_ call: CAPPluginCall) {
         guard let id = call.getString("id") else { call.reject("Missing ride identifier."); return }
         Task { @MainActor in
-            do { call.resolve(["ride": try RideRecordingSession.shared.finish(id: id).payload]) }
+            do { call.resolve(["ride": try RideRecordingSession.shared.finish(id: id).summaryPayload]) }
             catch { call.reject(error.localizedDescription) }
         }
     }
@@ -180,16 +195,31 @@ final class RideRecordingSession: NSObject, @preconcurrency CLLocationManagerDel
     func status() throws -> [String: Any] {
         try load()
         guard let core else { throw RideRecordingError.invalidArchive }
-        var active = core.archive.active?.payload
+        var result = core.archive.statusPayload
+        var active = core.archive.active?.summaryPayload
         if let ride = core.archive.active {
             active?["durationSeconds"] = max(0, (now - ride.startedAt) / 1000)
         }
         let recentFix = lastFixAt.map { now - $0 <= 15_000 } ?? false
-        return ["supported": true, "consentRequired": !core.archive.consentGiven,
-                "active": active.map { $0 as Any } ?? NSNull(),
-                "rides": core.archive.rides.map(\.payload), "message": message,
-                "lifetimeStats": (core.archive.lifetimeStats ?? RideLifetimeStats()).payload,
-                "receivingLocation": core.archive.active != nil && recentFix, "motion": motionStatus()]
+        result["active"] = active.map { $0 as Any } ?? NSNull()
+        result["message"] = message
+        result["receivingLocation"] = core.archive.active != nil && recentFix
+        result["motion"] = motionStatus()
+        return result
+    }
+
+    func history() throws -> [String: Any] {
+        try load()
+        guard let core else { throw RideRecordingError.invalidArchive }
+        return ["supported": true, "rides": core.archive.rides.map(\.summaryPayload)]
+    }
+
+    func savedRide(id: String) throws -> RecordedRide {
+        try load()
+        guard let ride = core?.archive.rides.first(where: { $0.id == id }) else {
+            throw RideRecordingError.noRide
+        }
+        return ride
     }
 
     func start(consent: Bool, recordAngles: Bool = false) throws {
@@ -216,7 +246,7 @@ final class RideRecordingSession: NSObject, @preconcurrency CLLocationManagerDel
         liveGForce = nil
         try configureMotion(enabled: recordAngles)
         updateLocationService()
-        #if DEBUG
+        #if DEBUG || OOS_ELITE
         if let ride = next.archive.active { RiderSharingSession.shared.beginRide(ride.id) }
         #endif
     }
@@ -231,7 +261,7 @@ final class RideRecordingSession: NSObject, @preconcurrency CLLocationManagerDel
         motionTracker = RideMotionTracker()
         anglesCalibrated = false
         stopLocationService()
-        #if DEBUG
+        #if DEBUG || OOS_ELITE
         RiderSharingSession.shared.endRide()
         #endif
         message = ""
@@ -426,9 +456,12 @@ final class RideRecordingSession: NSObject, @preconcurrency CLLocationManagerDel
             if let ride = next.archive.active, ride.sampleCount > 0 {
                 lastFixAt = ride.updatedAt
             }
-            #if DEBUG
-            if let fix = locations.last { RiderSharingSession.shared.capture(fix) }
-            #endif
+            if let fix = locations.last, let ride = next.archive.active {
+                #if DEBUG || OOS_ELITE
+                RiderSharingSession.shared.capture(fix, distanceMeters: ride.distanceMeters,
+                    durationSeconds: max(0, (timestamp - ride.startedAt) / 1000))
+                #endif
+            }
             message = ""
         } catch {
             core?.markGap()

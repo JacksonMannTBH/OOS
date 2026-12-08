@@ -1,6 +1,7 @@
 "use client";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import backend from "../mobile/backend.json";
+import { IOS_BUILD, usesAppleBackend } from "./apple-backend";
 import { getDevicePreference, updateDevicePreferences } from "./device-preferences";
 import { RIDER_PREFERENCES_KEY, RIDER_PROFILE_CHANGED, validRiderIcon, type RiderPreferences, type RiderProfile } from "./rider-sharing";
 const SERVER_PROFILE_KEY="oos_rider_server_profile";
@@ -9,7 +10,7 @@ const native = registerPlugin<{
   request(options: { method: string; path: string; body?: Record<string, unknown> }): Promise<{ profile: RiderProfile }>;
   setMembership(options: { enabled: boolean }): Promise<void>;
 }>("OOSRiderSharing");
-export const ridersBackendURL = backend.url.replace(/\/oos-app$/, "/oos-riders");
+export const ridersBackendURL = IOS_BUILD ? "/api/rider-service" : backend.url.replace(/\/oos-app$/, "/oos-riders");
 export function hasNativeRiderSharing() { return Capacitor.isPluginAvailable("OOSRiderSharing"); }
 export async function setRiderMembership(enabled: boolean) { if (hasNativeRiderSharing()) await native.setMembership({ enabled }); }
 const messages: Record<string, string> = {
@@ -28,6 +29,7 @@ async function request(method: string, body?: Partial<RiderPreferences>): Promis
     try { result = await native.request({ method, path: "profile", body }); }
     catch (error) { const message = error instanceof Error ? error.message : ""; throw new Error(messages[message] ?? "Your rider profile could not be saved. Please try again."); }
   } else {
+    if (IOS_BUILD || usesAppleBackend()) throw new Error("Rider sharing needs an updated iPhone app.");
     // Browser profiles are local to this browser installation. No account sync.
     const key = "oos_rider_installation_token";
     let token = window.localStorage.getItem(key);
@@ -57,7 +59,7 @@ export function loadRiderProfile(): Promise<RiderProfile> { return serialized(as
   const profile = await request("POST");
   // Import the existing local preview's name/icon, but never its default-on
   // visibility flags. Sharing requires a new, explicit choice on this device.
-  if (!profile.username && profile.elite && saved) {
+  if (!IOS_BUILD && !usesAppleBackend() && !profile.username && profile.elite && saved) {
     try {
       const old = JSON.parse(saved) as RiderPreferences;
       if (old.username) return await request("PATCH", { username: old.username, icon: validRiderIcon(old.icon)?old.icon:"eye" });

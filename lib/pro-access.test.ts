@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-test('Pro access fails closed and never gates stop, finish, or saved rides', async () => {
+test('Elite gates map and color settings without locking core features or erasing saved choices', async () => {
   Object.defineProperty(globalThis, 'CapacitorCustomPlatform', { configurable:true, value:{ name:'ios' } });
   const events: string[] = [];
-  const storage = new Map<string,string>();
+  const storage = new Map<string,string>([['oos_color_mode','green'],['oos_distance_palette','ocean'],['oos_nationwide_map_enabled','1']]);
   Object.defineProperty(globalThis, 'window', { configurable:true, value:{
     dispatchEvent: (event:Event) => { events.push(event.type); return true; },
     localStorage: { getItem:(key:string)=>storage.get(key)??null, setItem:(key:string,value:string)=>storage.set(key,value), removeItem:(key:string)=>storage.delete(key) },
   } });
+  const element = () => ({ dataset:{}, style:{setProperty:()=>{},removeProperty:()=>{}} });
+  Object.defineProperty(globalThis, 'document', { configurable:true, value:{documentElement:element(),body:element()} });
   const { registerPlugin } = await import('@capacitor/core');
   const nativeCalls:string[] = [];
   let pro = false;
@@ -20,11 +22,12 @@ test('Pro access fails closed and never gates stop, finish, or saved rides', asy
     status:async()=> { if (fails) throw new Error('Unavailable'); return status(); },
     purchase:async()=> ({...status(),outcome}),
     restore:async()=>status(),
-    setTestingPlan:async({plan}:{plan:string})=> { pro=plan==='pro'||plan==='elite'; elite=plan==='elite'; return status(); },
+    setTestingPlan:async({plan}:{plan:string})=> { pro=plan==='elite'; elite=plan==='elite'; return status(); },
   }});
   registerPlugin('Preferences',{ios:{ get:async({key}:{key:string})=>({value:storage.get(key)??null}), set:async({key,value}:{key:string,value:string})=>{storage.set(key,value);}, remove:async({key}:{key:string})=>{storage.delete(key);} }});
   registerPlugin('OOSRideRecorder',{ios:{
-    status:async()=>({supported:true,active:null,rides:[{id:'saved'}]}),
+    status:async()=>({supported:true,active:null}),
+    history:async()=>({supported:true,rides:[{id:'saved'}]}),
     start:async()=> { nativeCalls.push('startRide'); return {active:null}; },
     finish:async()=> { nativeCalls.push('finishRide'); return {ride:{id:'saved'}}; },
   }});
@@ -37,36 +40,73 @@ test('Pro access fails closed and never gates stop, finish, or saved rides', asy
   await initializeDevicePreferences();
   const rides = await import('./ride-recording');
   const live = await import('./live-tracking');
+  const colors = await import('./color-mode');
+  const distance = await import('./distance-colors');
+  const nationwide = await import('./nationwide-map-settings');
   assert.equal(access.proSnapshot().enabled,true);
   assert.equal(access.proSnapshot().pro,false);
-  assert.equal(await access.requirePro('ride'),false);
-  assert.equal(await access.requirePro('nationwide'),false);
-  assert(events.includes('oos:pro-requested'));
-  await assert.rejects(rides.startRideRecording(),/OOS Pro/);
-  await assert.rejects(live.startLiveTracking(),/OOS Pro/);
-  assert.equal(nativeCalls.length,0);
+  for (const feature of ['ride', 'stats', 'live', 'notifications', 'paths'] as const) {
+    assert.equal(await access.requirePro(feature),true);
+  }
+  assert(!events.includes('oos:pro-requested'));
+  assert.equal(colors.readColorMode(),'color');
+  assert.equal(distance.readDistancePalette(),'classic');
+  assert.equal(nationwide.readNationwideMapEnabled(),false);
+  for (const feature of ['elite', 'nationwide', 'color-mode', 'distance-colors'] as const) {
+    assert.equal(await access.requirePro(feature),false);
+  }
+  await assert.rejects(colors.writeColorMode('blue'),/OOS Elite/);
+  await assert.rejects(distance.writeDistancePalette('sunset'),/OOS Elite/);
+  await assert.rejects(nationwide.writeNationwideMapEnabled(true),/OOS Elite/);
+  assert.equal(storage.get('oos_color_mode'),'green');
+  assert.equal(storage.get('oos_distance_palette'),'ocean');
+  await rides.startRideRecording();
+  await live.startLiveTracking();
   await rides.finishRideRecording('saved');
   await live.stopLiveTracking();
-  assert.equal((await rides.getRideRecorderStatus()).rides[0]?.id,'saved');
-  assert.deepEqual(nativeCalls,['finishRide','stopLive']);
-  await access.setProTestingPlan('pro');
-  assert.equal(await access.requirePro('paths'),true);
-  assert.equal(await access.requirePro('nationwide'),true);
+  assert.equal((await rides.getRideHistory()).rides[0]?.id,'saved');
+  assert.deepEqual(nativeCalls,['startRide','startLive','finishRide','stopLive']);
   assert.equal(await access.requirePro('elite'),false);
-  await rides.startRideRecording();
-  assert(nativeCalls.includes('startRide'));
+  assert(events.includes('oos:pro-requested'));
+  await assert.rejects(access.assertPro('elite'),/OOS Elite/);
+  // A legacy Pro entitlement cannot unlock any Elite feature.
+  pro = true;
+  await access.refreshPro();
+  assert.equal(await access.requirePro('paths'),true);
+  assert.equal(await access.requirePro('elite'),false);
+  assert.equal(await access.requirePro('color-mode'),false);
+  assert.equal(await access.requirePro('distance-colors'),false);
+  assert.equal(await access.requirePro('nationwide'),false);
   const beforeElite = events.filter(event => event === 'oos:pro-tier-changed').length;
   await access.setProTestingPlan('elite');
   assert.equal(access.proSnapshot().elite,true);
   assert.equal(await access.requirePro("elite"),true);
   assert.equal(await access.requirePro('notifications'),true);
   assert.equal(await access.requirePro('nationwide'),true);
+  assert.equal(colors.readColorMode(),'green');
+  assert.equal(distance.readDistancePalette(),'ocean');
+  assert.equal(nationwide.readNationwideMapEnabled(),true);
+  await colors.writeColorMode('blue');
+  await distance.writeDistancePalette('sunset');
+  assert.equal(colors.readColorMode(),'blue');
+  assert.equal(distance.readDistancePalette(),'sunset');
+  await nationwide.writeNationwideMapEnabled(false);
+  assert.equal(nationwide.readNationwideMapEnabled(),false);
+  await nationwide.writeNationwideMapEnabled(true);
   assert(events.filter(event => event === 'oos:pro-tier-changed').length > beforeElite);
-  await access.setProTestingPlan('pro');
-  assert.equal(access.proSnapshot().elite,false);
-  assert.equal(access.proSnapshot().pro,true);
   await access.setProTestingPlan('free');
-  assert.equal(await access.requirePro('notifications'),false);
+  assert.equal(await access.requirePro('notifications'),true);
+  assert.equal(colors.readColorMode(),'color');
+  assert.equal(distance.readDistancePalette(),'classic');
+  assert.equal(nationwide.readNationwideMapEnabled(),false);
+  assert.equal(storage.get('oos_color_mode'),'blue');
+  assert.equal(storage.get('oos_distance_palette'),'sunset');
+  assert.equal(storage.get('oos_nationwide_map_enabled'),'1');
+  await access.setProTestingPlan('elite');
+  assert.equal(colors.readColorMode(),'blue');
+  assert.equal(distance.readDistancePalette(),'sunset');
+  assert.equal(nationwide.readNationwideMapEnabled(),true);
+  await access.setProTestingPlan('free');
   assert(events.includes('oos:pro-tier-changed'));
   for (const pending of ['cancelled','pending'] as const) {
     outcome = pending;
@@ -77,8 +117,18 @@ test('Pro access fails closed and never gates stop, finish, or saved rides', asy
   await access.restorePro();
   assert.equal(access.proSnapshot().pro,true);
   fails = true;
-  await assert.rejects(rides.startRideRecording(),/Unavailable/);
-  // Stop and finish remain callable even if entitlement verification fails.
+  await assert.rejects(access.requirePro('elite'),/Unavailable/);
+  // StoreKit outages cannot block any free feature, including starting a ride.
+  await rides.startRideRecording();
+  await live.startLiveTracking();
+  await assert.rejects(colors.writeColorMode('green'),/Unavailable/);
+  await assert.rejects(distance.writeDistancePalette('ocean'),/Unavailable/);
+  await assert.rejects(nationwide.writeNationwideMapEnabled(true),/Unavailable/);
+  // Returning to free defaults is always possible, even with StoreKit offline.
+  await colors.writeColorMode('color');
+  await distance.writeDistancePalette('classic');
+  await nationwide.writeNationwideMapEnabled(false);
+  assert.equal(await access.requirePro('notifications'),true);
   await live.stopLiveTracking();
   await rides.finishRideRecording('saved');
 });

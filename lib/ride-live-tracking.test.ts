@@ -14,16 +14,21 @@ test("ending a ride stops only Live Tracking owned by that ride", async () => {
     dispatchEvent: () => true,
   } });
   const { registerPlugin } = await import("@capacitor/core");
+  let elite = false;
+  registerPlugin("OOSPro", { ios: { status: async () => ({ pro: elite, elite }) } });
   registerPlugin("Preferences", { ios: {
     get: async ({ key }: { key: string }) => ({ value: values.get(key) ?? null }),
     set: async ({ key, value }: { key: string; value: string }) => { values.set(key, value); },
     remove: async ({ key }: { key: string }) => { values.delete(key); },
   } });
   let stops = 0;
+  let starts = 0;
+  let liveActive = false;
   const configurations: Record<string, unknown>[] = [];
   registerPlugin("OOSLiveTracking", { ios: {
-    start: async () => ({ supported: true, enabled: true, active: true }),
-    stop: async () => { stops++; },
+    status: async () => ({ supported: true, enabled: true, active: liveActive }),
+    start: async () => { starts++; liveActive = true; return { supported: true, enabled: true, active: true }; },
+    stop: async () => { stops++; liveActive = false; },
     configure: async (options: Record<string, unknown>) => { configurations.push(options); },
   } });
   let rideId = "ride-1";
@@ -34,7 +39,12 @@ test("ending a ride stops only Live Tracking owned by that ride", async () => {
   const { initializeDevicePreferences } = await import("./device-preferences");
   await initializeDevicePreferences();
   const { startRideRecording, finishRideRecording } = await import("./ride-recording");
-  const { startLiveTracking, stopLiveTracking, stopRideLiveTracking, configureLiveTracking } = await import("./live-tracking");
+  const { getLiveTrackingStatus, startLiveTracking, stopLiveTracking, stopRideLiveTracking, configureLiveTracking } = await import("./live-tracking");
+
+  await configureLiveTracking();
+  assert.equal((await getLiveTrackingStatus()).active, false);
+  assert.equal(starts, 0, "Status checks and initial preference synchronization cannot start Live Tracking");
+  configurations.length = 0;
 
   await startRideRecording(true, true);
   await startRideRecording(); // Resuming must preserve the owning ride.
@@ -58,6 +68,9 @@ test("ending a ride stops only Live Tracking owned by that ride", async () => {
   assert.equal(stops, 2);
 
   const { updateDevicePreferences } = await import("./device-preferences");
+  const { refreshPro } = await import("./pro-access");
+  elite = true;
+  await refreshPro();
   for (const mode of ["color", "monochrome", "red", "blue", "green"]) {
     await updateDevicePreferences({ oos_color_mode: mode });
     await configureLiveTracking();
@@ -77,4 +90,18 @@ test("ending a ride stops only Live Tracking owned by that ride", async () => {
       "Changing colors leaves thresholds, aircraft exclusions, and region alone");
   }
   assert.equal(stops, 2, "Palette synchronization must not stop Live Tracking");
+  assert.equal(starts, 1, "Only the explicit manual start invoked the native start method");
+
+  elite = false;
+  await refreshPro();
+  await configureLiveTracking();
+  assert.equal(configurations.at(-1)?.colorMode, "color", "Free Live Activities use the default accent");
+  assert.equal(configurations.at(-1)?.distancePalette, "classic", "Free Live Activities use the default distance colors");
+  assert.equal(stops, 2, "Losing Elite must not end Live Tracking");
+
+  await stopLiveTracking();
+  await updateDevicePreferences({ oos_color_mode: "color", oos_distance_palette: "classic" });
+  await configureLiveTracking();
+  assert.equal((await getLiveTrackingStatus()).active, false);
+  assert.equal(starts, 1, "Settings changes after Stop cannot turn Live Tracking back on");
 });

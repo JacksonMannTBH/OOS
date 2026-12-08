@@ -11,12 +11,11 @@ import { TooltipProvider } from "@/components/Tooltip";
 import { SwRegistrar } from "@/components/SwRegistrar";
 import { SettingsHomeButton } from "@/components/SettingsHomeButton";
 import { AppBadge } from "@/components/AppBadge";
-import { SpeedWarning } from "@/components/SpeedWarning";
 import { SkipLink } from "@/components/SkipLink";
 import { RadarShell } from "@/components/RadarShell";
 import { RideModeShell } from "@/components/RideModeShell";
 import Home from "../../app/(tabs)/home/page";
-import { STARTING_SNAPSHOT, getSpeedWarningEnabled } from "./data";
+import { STARTING_SNAPSHOT } from "./data";
 import { navigate, useLocation, useRevision } from "./navigation";
 import Alerts from "./Alerts";
 import Help from "./Help";
@@ -91,10 +90,8 @@ function RouteScreen({ location }: { location: string }) {
 export default function App() {
   const location = useLocation();
   const revision = useRevision();
-  const [speedWarning, setSpeedWarning] = useState(false);
-  useEffect(() => { void getSpeedWarningEnabled().then(setSpeedWarning).catch(() => {}); }, []);
   return <ProProvider><RiderSharingSync /><ThemeController /><AircraftAlertPreferenceSync /><LiveTrackingPreferenceSync /><SkipLink /><SiteHeader /><TooltipProvider>
     <ScreenBoundary key={location + revision}><div id="main-content"><RouteScreen location={location} /></div></ScreenBoundary>
-    <SettingsHomeButton /><AppBadge /><SpeedWarning enabled={speedWarning} /><SwRegistrar />
+    <SettingsHomeButton /><AppBadge /><SwRegistrar />
   </TooltipProvider></ProProvider>;
 }

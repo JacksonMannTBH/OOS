@@ -22,7 +22,6 @@ import { configureRideMotion } from "@/lib/ride-recording";
 import { SettingsCard } from "./SettingsCard";
 import { RideDialog } from "./RideDialog";
 import { RideGaugeSetting } from "./RideGaugeSetting";
-import { usePro } from "@/lib/hooks/usePro";
 
 type ThresholdKey = keyof RideStatusThresholds;
 type ThresholdDrafts = Record<ThresholdKey, string>;
@@ -46,7 +45,6 @@ const DISTANCE_FIELDS: ReadonlyArray<{
 ];
 
 export function RideSettings() {
-  const plan = usePro();
   const showSpeedometer = useSpeedometerVisible();
   const showRideAngles = useRideAnglesEnabled();
   const [savingAngles, setSavingAngles] = useState(false);
@@ -100,8 +98,7 @@ export function RideSettings() {
             lineHeight: 1.5,
           }}
         >
-          Set when Ride mode moves from Watch to Warning to Stop. Values adjust
-          automatically to keep Watch farther out than Warning and Stop.
+          Set when Ride mode moves from Watch to Warning to Stop.
         </p>
 
         <div style={{ display: "grid", gap: 8 }}>
@@ -187,7 +184,7 @@ export function RideSettings() {
         </div>
       </SettingsCard>
 
-      {plan.pro && <><SettingsCard title="Wake mode">
+      <SettingsCard title="Wake mode">
         <label
           style={{
             minHeight: 52,
@@ -269,7 +266,6 @@ export function RideSettings() {
         <p>Angles are estimates. Road slopes and movement can affect readings; pitch alone does not confirm a wheelie.</p>
         <button type="button" className="ss-ride-primary" onClick={() => setAnglesInfoOpen(false)}>Done</button>
       </RideDialog>}
-      </>}
     </>
   );
 }

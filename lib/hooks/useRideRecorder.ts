@@ -17,7 +17,7 @@ export function useRideRecorder() {
         const value = await getRideRecorderStatus();
         if (mounted) { setStatus(value); setError(""); }
       } catch (cause) {
-        if (mounted) setError(cause instanceof Error ? cause.message : "Could not load rides. Reopen OOS to try again.");
+        if (mounted) setError(cause instanceof Error ? cause.message : "Could not load ride status. Reopen OOS to try again.");
       } finally { pending = false; }
     };
     void refresh();

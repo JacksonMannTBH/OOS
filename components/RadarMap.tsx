@@ -13,7 +13,13 @@ import maplibregl, {
   type ExpressionSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { trackMapOpeningCamera, type MapOpeningCamera } from "@/lib/map-opening-camera";
+import {
+  MAP_RIDER_ZOOM as RIDER_ZOOM,
+  MAP_STATE_OVERVIEW_ZOOM as STATE_OVERVIEW_ZOOM,
+  MAP_VIEW_CONSTRAINTS,
+  trackMapOpeningCamera,
+  type MapOpeningCamera,
+} from "@/lib/map-opening-camera";
 import { MAP_LABEL_FONT } from "@/lib/map-style";
 import { STATE_BOUNDARY_LAYER_ID } from "@/lib/dark-map-style";
 import { SS_TOKENS } from "@/lib/tokens";
@@ -37,15 +43,6 @@ import { formatAircraftAltitude } from "@/lib/aircraft-altitude";
 
 import { useCaliforniaRegion } from "@/lib/hooks/useCaliforniaRegion";
 import { getRegionalMapState } from "@/lib/california-regions";
-
-const DEFAULT_ZOOM = 9;
-const STATE_OVERVIEW_ZOOM = 6;
-const NORTH_AMERICA_BOUNDS: [[number, number], [number, number]] = [
-  [-179, 5],
-  [-25, 84],
-];
-// Open around the rider with enough surrounding area to see nearby aircraft.
-const RIDER_ZOOM = 9;
 
 // 1 nautical mile in degrees latitude (constant). Longitude varies with
 // latitude — use cos(lat) to scale per-ring.
@@ -498,17 +495,15 @@ export default function RadarMap({
       ? getRegionalMapState(stateCodeRef.current, regionRef.current)
       : null;
     const map = new maplibregl.Map({
+      ...MAP_VIEW_CONSTRAINTS,
       canvasContextAttributes: { preserveDrawingBuffer: true },
       container: containerRef.current,
       center: initialCameraRef.current?.center ?? (initialState
         ? [initialState.centerLon, initialState.centerLat]
         : [-122.3, 47.6]),
-      zoom: initialCameraRef.current?.zoom ?? (initialState ? STATE_OVERVIEW_ZOOM : DEFAULT_ZOOM),
+      zoom: initialCameraRef.current?.zoom ?? (initialState ? STATE_OVERVIEW_ZOOM : RIDER_ZOOM),
       bearing: initialCameraRef.current?.bearing ?? 0,
       pitch: initialCameraRef.current?.pitch ?? 0,
-      minZoom: 3,
-      maxBounds: NORTH_AMERICA_BOUNDS,
-      renderWorldCopies: false,
       attributionControl: false,
     });
     const stopTrackingCamera = trackMapOpeningCamera(map);

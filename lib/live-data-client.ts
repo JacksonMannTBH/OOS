@@ -1,7 +1,8 @@
 "use client";
 
-import { RealtimeClient } from "@supabase/realtime-js";
-import backend from "../mobile/backend.json";
+import type { RealtimeClient } from "@supabase/realtime-js";
+import { createBackendRealtimeClient } from "./backend-realtime";
+import { subscribeAircraftRevisions } from "./aws-aircraft-events";
 import { type StateCode } from "./app-states";
 import { isLiveState, LiveStateAssembler, liveTopic, type LiveState } from "./live-data-protocol";
 import { AircraftDeltaAssembler, aircraftDeltaTopic, isAircraftFullMessage } from "./aircraft-delta-protocol";
@@ -123,20 +124,12 @@ let subscribers = 0;
 let watchdog: ReturnType<typeof setInterval> | null = null;
 let nativePaused = false;
 
-function getRealtime(): RealtimeClient {
-  if (!realtime) realtime = new RealtimeClient(`${new URL(backend.url).origin}/realtime/v1`, {
-    params: { apikey: backend.publishableKey },
-    // The gateway resolves a publishable key to the anon role; it is not a JWT.
-    accessToken: async () => null,
-  });
-  return realtime;
-}
-
 function getStream(state: StateCode): LiveStateStream {
   let stream = streams.get(state);
   if (stream) return stream;
   stream = new LiveStateStream(state, (receive, subscribed, version) => {
-    const client = getRealtime();
+    const client = realtime ??= createBackendRealtimeClient();
+    if (!client) return subscribeAircraftRevisions(state, subscribed);
     const channel = client.channel(version === 3 ? aircraftDeltaTopic(state) : liveTopic(state), { config: { private: true } })
       .on("broadcast", { event: "state" }, ({ payload }) => receive(payload));
     channel.subscribe(status => { if (status === "SUBSCRIBED") subscribed(); });

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function RideDialog({ title, children, onClose, className = "", dismissOnBackdrop = false }: { title: string; children: ReactNode; onClose?: () => void; className?: string; dismissOnBackdrop?: boolean }) {
+export function RideDialog({ title, hideTitle = false, children, onClose, className = "", dismissOnBackdrop = false }: { title: string; hideTitle?: boolean; children: ReactNode; onClose?: () => void; className?: string; dismissOnBackdrop?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const backdropPress = useRef(false);
@@ -32,7 +32,7 @@ export function RideDialog({ title, children, onClose, className = "", dismissOn
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX >= rect.right || event.clientY < rect.top || event.clientY >= rect.bottom) onClose?.();
     }}>
-    <h2 ref={titleRef} id={titleId} tabIndex={-1}>{title}</h2>
+    <h2 className={hideTitle ? "sr-only" : undefined} ref={titleRef} id={titleId} tabIndex={-1}>{title}</h2>
     {children}
   </dialog>, document.body);
 }

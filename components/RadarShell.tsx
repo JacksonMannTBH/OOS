@@ -1,6 +1,4 @@
 "use client";
-import { openPro } from "@/lib/pro-access";
-import { usePro } from "@/lib/hooks/usePro";
 import { getMapOpeningCamera } from "@/lib/map-opening-camera";
 import { MapHeadingCone } from "./MapHeadingCone";
 import { watchDevicePosition } from "@/lib/device-location";
@@ -81,8 +79,7 @@ export function RadarShell({
   initialFocusTail,
 }: Props) {
   const snap = useAircraft(initial, mockOn);
-  const plan = usePro();
-  const nationwideEnabled = useNationwideMapEnabled() && plan.pro && !mockOn;
+  const nationwideEnabled = useNationwideMapEnabled() && !mockOn;
   const nationwide = useNationwideMapAircraft(nationwideEnabled);
   const mapAircraft = useMemo(() => (nationwideEnabled
     ? mergeMapAircraft(snap.aircraft, nationwide.aircraft)
@@ -255,9 +252,8 @@ export function RadarShell({
         ringsActive={showRings}
         onToggleRings={() => setShowRings((v) => !v)}
         ringsDisabled={!rider}
-        flightPathsEnabled={plan.pro && showFlightPaths}
+        flightPathsEnabled={showFlightPaths}
         onToggleFlightPaths={() => {
-          if (!plan.pro) { openPro("paths"); return; }
           const next = !showFlightPaths;
           setShowFlightPaths(next);
           window.localStorage.setItem(
@@ -309,12 +305,12 @@ export function RadarShell({
           <MapRideIcon />
         </span>
       </TakeOffButton>
-      {plan.pro && <AircraftTrailLayer
+      <AircraftTrailLayer
         map={map}
         airborne={mapAircraft}
         enabled={showFlightPaths}
         selectedTail={selectedTail}
-      />}
+      />
 
       <MapHeader
         airborne={visibleFlights}

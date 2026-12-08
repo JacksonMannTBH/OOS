@@ -5,10 +5,16 @@ export type RiderProfile = RiderPreferences & { id: string; elite: boolean; elit
 export type SharedRider = {
   id: string; username: string; icon: string; lat: number; lon: number;
   speedMps?: number; heading?: number; capturedAt: number; expiresAt: number; version: number;
+  distanceMeters?: number; durationSeconds?: number;
 };
 export type RiderEvent = { id: string; version: number; rider?: SharedRider };
 export type RiderBounds = { west: number; south: number; east: number; north: number };
 export const RIDER_TTL_MS = 45_000;
+export const RIDER_REFRESH_INTERVAL_MS = 10_000;
+// Show other riders only on area-level maps, never at close street zooms.
+// This is a display cutoff; the shared coordinates themselves are not blurred.
+export const RIDER_MIN_MAP_ZOOM = 6;
+export const RIDER_MAX_MAP_ZOOM = 11;
 export const RIDER_PREFERENCES_KEY = "oos_elite_ui_preferences";
 export const RIDER_PROFILE_CHANGED = "oos:rider-profile";
 export const validRiderIcon = (value: unknown): value is string => typeof value === "string" && DINKIE_RIDER_ICONS.some(icon => icon.id === value);
@@ -31,7 +37,9 @@ export function isSharedRider(value: unknown): value is SharedRider {
     Number.isFinite(r.lat) && r.lat >= -90 && r.lat <= 90 && Number.isFinite(r.lon) && r.lon >= -180 && r.lon <= 180 &&
     Number.isSafeInteger(r.version) && Number.isFinite(r.capturedAt) && Number.isFinite(r.expiresAt) && r.expiresAt > r.capturedAt && r.expiresAt - r.capturedAt <= RIDER_TTL_MS + 5_000 &&
     (r.speedMps === undefined || Number.isFinite(r.speedMps) && r.speedMps >= 0 && r.speedMps <= 150) &&
-    (r.heading === undefined || Number.isFinite(r.heading) && r.heading >= 0 && r.heading < 360);
+    (r.heading === undefined || Number.isFinite(r.heading) && r.heading >= 0 && r.heading < 360) &&
+    (r.distanceMeters === undefined || Number.isFinite(r.distanceMeters) && r.distanceMeters >= 0 && r.distanceMeters <= 100_000_000) &&
+    (r.durationSeconds === undefined || Number.isFinite(r.durationSeconds) && r.durationSeconds >= 0 && r.durationSeconds <= 31_536_000);
 }
 
 /** Tombstones prevent a delayed heartbeat or snapshot from restoring a hidden rider. */

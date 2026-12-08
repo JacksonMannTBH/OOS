@@ -49,6 +49,11 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
       receivingLocation: true, message: "", starts: 0, finishes: 0, failure: "", live: false,
     };
     const save = () => sessionStorage.setItem("rideFixture", JSON.stringify(state));
+    window.rideBridgeCalls = [];
+    const summary = ({ route, ...ride }) => ride;
+    const status = () => ({ supported: state.supported, consentRequired: state.consentRequired,
+      active: state.active ? summary(state.active) : null, receivingLocation: state.receivingLocation,
+      message: state.message, lifetimeStats: state.lifetimeStats, motion: state.motion });
     const compass = window.headingFixture = { heading: 0, callbacks: {} };
     const orientation = window.orientationFixture = { locked: true, sessionId: "fixture-ride", changes: [], failure: "" };
     const location = window.locationFixture = { watches: [], started: 0, callbacks: {}, latitude: 47.5, longitude: -122.26 };
@@ -60,7 +65,7 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
         { name: "OOSScreenAwake", methods: ["acquire", "release", "orientationStatus", "setOrientationLocked"].map(name => ({ name, rtype: "promise" })) },
         { name: "PushNotifications", methods: ["checkPermissions", "requestPermissions", "register", "unregister", "removeListener", "removeAllListeners"].map(name => ({ name, rtype: "promise" })).concat([{ name: "addListener", rtype: "callback" }]) },
         { name: "OOSLocation", methods: ["clearWatch", "clearHeading"].map(name => ({ name, rtype: "promise" })).concat(["watchPosition", "watchHeading"].map(name => ({ name, rtype: "callback" }))) },
-        { name: "OOSRideRecorder", methods: ["start", "finish", "delete", "status"].map(name => ({ name, rtype: "promise" })) },
+        { name: "OOSRideRecorder", methods: ["start", "finish", "delete", "status", "history", "ride"].map(name => ({ name, rtype: "promise" })) },
         { name: "OOSLiveTracking", methods: ["start", "stop", "status", "configure"].map(name => ({ name, rtype: "promise" })) },
         { name: "Preferences", methods: ["get", "set", "remove"].map(name => ({ name, rtype: "promise" })) },
         { name: "Geolocation", methods: ["getCurrentPosition", "clearWatch"].map(name => ({ name, rtype: "promise" })).concat([{ name: "watchPosition", rtype: "callback" }]) },
@@ -94,7 +99,15 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
           return { supported: true, enabled: true, active: state.live, message: "" };
         }
         if (plugin === "OOSRideRecorder") {
+          window.rideBridgeCalls.push({ method, id: args?.id });
           if (state.failure && method !== "status") throw new Error(state.failure);
+          if (method === "status") return JSON.parse(JSON.stringify(status()));
+          if (method === "history") return { supported: true, rides: state.rides.map(summary) };
+          if (method === "ride") {
+            const result = state.rides.find(ride => ride.id === args.id);
+            if (!result) throw new Error("This ride is no longer available.");
+            return { ride: JSON.parse(JSON.stringify(result)) };
+          }
           if (method === "start") {
             if (!state.active) {
               if (state.consentRequired && !args.consent) throw new Error("Consent required");
@@ -110,11 +123,11 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
             state.active = null;
             state.finishes++;
             save();
-            return { ride: result };
+            return { ride: summary(result) };
           }
           if (method === "delete") state.rides = state.rides.filter(item => item.id !== args.id);
           save();
-          return JSON.parse(JSON.stringify(state));
+          return JSON.parse(JSON.stringify(status()));
         }
         throw new Error(`Unexpected bridge call ${plugin}.${method}`);
       },

@@ -109,6 +109,66 @@ or uploaded.
 Public release notes are in `references/app-store-1.0.4-220/`. Private archive,
 signing, upload, and submission evidence is in `.local/appstore-220/`.
 
+## Replacement submitted 1.0.3 (206) — November 17, 2026
+
+At the owner's request, build **206** replaces build 194 in App Store review.
+Apple accepted the upload as Valid and App Store Eligible and confirmed
+**Waiting For Review** at `2026-11-17T22:30:05Z`.
+The owner requested **automatic release after approval**, and App Store Connect
+confirmed `AFTER_APPROVAL`.
+
+This release includes Space Grotesk throughout the app, map labels, offline
+screen, Home widget, and Live Activity. The bundled font uses the SIL Open Font
+License 1.1, with its license included. Power Grotesk is excluded. It also
+includes the portrait and landscape expanded MPH layouts, eye/slash transition,
+white speed text, small white aircraft pointer, optional black-and-white mode,
+and Home/summary maps without buildings. The smallest portrait controls leave
+room for wider Space Grotesk distance readings.
+
+The signed archive and App Store distribution package match all 215 interface
+files from the phone-installed build. App and widget report 1.0.3 (206), use
+production notifications and the shared App Group, and disable debugging.
+Native billing, purchases, tier badges, Elite Settings and rider sharing remain
+excluded. All ten saved rides, lifetime statistics and preferences survived the
+phone update. App-wide font checks and portrait/landscape layout checks passed
+in WebKit.
+
+The approved description, listing name/subtitle, and ten existing screenshots
+are preserved. Release and review notes describe the updated interface.
+Automatic tester notifications are disabled. No backend deployment or all-tester
+notification was made.
+
+- App Store version: `eda93fa3-6c4e-40bf-98ea-26b9b1d08965`
+- Build: `a3ee1545-de93-4c3a-a73e-d4ffada61a4c`
+- Review submission: `2fe60748-de61-45ef-94de-35d058482071`
+
+Public notes are in `references/app-store-1.0.3-206/`. Private archive, signing,
+upload and review evidence is in `.local/appstore-1.0.3-206/`.
+
+## Listing name and subtitle saved — November 17, 2026
+
+The owner approved **Out Of Sight: Police Aircraft** (29 characters) and
+**Law Enforcement Flight Tracker** (30 characters) for the English (U.S.)
+App Store listing. The final name replaces the earlier proposed Police Radar
+name. The owner selected this subtitle after the original "Law Enforcement
+Aircraft Tracker" exceeded Apple's 30-character limit.
+The exact approved metadata is saved in
+[`references/app-store-rename-2026-11-17/metadata-approved.json`](../references/app-store-rename-2026-11-17/metadata-approved.json).
+
+Both fields were saved and read back from App Store Connect at
+`2026-11-17T15:56:56Z`. The change applies to the pending app information
+(`379c85a9-a4af-4b86-9e7d-aa574750a144`, localization
+`97340675-0545-4426-923c-1f1f3818f9e5`). All other localization fields match
+the saved snapshot. The published app information retains the previous name
+until the update is approved and released.
+
+Version **1.0.3 (194)** and its existing review submission
+(`4c463dcf-c3a2-4e36-9d71-ddcb91659da3`) remain **Waiting for Review**, with
+**manual release** verified. No submission was canceled or recreated. Only
+the App Store name and subtitle were patched; the build, screenshots and
+approved description were not changed. Private before/after snapshots and
+verification are in `.local/app-store-rename-2026-11-17/`.
+
 ## Replacement submitted 1.0.3 (194) — November 16, 2026
 
 At the owner's request, build **194** replaces build 193 in App Store review.

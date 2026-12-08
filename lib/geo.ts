@@ -19,6 +19,3 @@ export function haversineNm(
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return EARTH_RADIUS_NM * c;
 }
-
-/** Default fallback speed limit when we don't have road geocoding yet. */
-export const DEFAULT_SPEED_LIMIT_MPH = 60;

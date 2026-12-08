@@ -1,4 +1,12 @@
-import type { Map as MaplibreMap } from "maplibre-gl";
+import type { Map as MaplibreMap, MapOptions } from "maplibre-gl";
+
+export const MAP_RIDER_ZOOM = 9;
+export const MAP_STATE_OVERVIEW_ZOOM = 6;
+export const MAP_VIEW_CONSTRAINTS: Pick<MapOptions, "minZoom" | "maxBounds" | "renderWorldCopies"> = {
+  minZoom: 3,
+  maxBounds: [[-179, 5], [-25, 84]],
+  renderWorldCopies: false,
+};
 
 export type MapOpeningCamera = {
   center: [number, number];

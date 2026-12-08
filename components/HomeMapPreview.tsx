@@ -6,8 +6,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import maplibregl, { type Map, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { getMapOpeningCamera, trackMapOpeningCamera } from "@/lib/map-opening-camera";
-import { getAppState, getSelectedStateCode } from "@/lib/app-states";
+import {
+  MAP_RIDER_ZOOM,
+  MAP_STATE_OVERVIEW_ZOOM,
+  MAP_VIEW_CONSTRAINTS,
+  getMapOpeningCamera,
+  trackMapOpeningCamera,
+} from "@/lib/map-opening-camera";
+import { getRegionalMapState } from "@/lib/california-regions";
+import { useCaliforniaRegion } from "@/lib/hooks/useCaliforniaRegion";
+import { useSelectedStateId } from "@/lib/hooks/useSelectedStateId";
 import type { Aircraft } from "@/lib/types";
 import { aircraftColorForTail } from "@/lib/aircraft-colors";
 import { HelicopterIcon } from "./HelicopterIcon";
@@ -52,6 +60,12 @@ function PreviewAircraft({ map, aircraft, bearing, layerOrder, onSelect }: {
 }
 
 export default function HomeMapPreview({ rider, aircraft }: { rider: Point | null; aircraft: Aircraft[] }) {
+  const stateId = useSelectedStateId();
+  const region = useCaliforniaRegion();
+  const selectedState = useMemo(() => getRegionalMapState(stateId, region), [stateId, region]);
+  const selectedStateRef = useRef(selectedState);
+  selectedStateRef.current = selectedState;
+  const lastStateRef = useRef(selectedState);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [bearing, setBearing] = useState(0);
@@ -70,12 +84,12 @@ export default function HomeMapPreview({ rider, aircraft }: { rider: Point | nul
   latestRider.current = rider;
   useEffect(() => {
     if (!container.current) return;
-    const state = getAppState(getSelectedStateCode());
+    const state = selectedStateRef.current;
     const initial = latestRider.current;
     const openingCamera = getMapOpeningCamera();
-    const current = new maplibregl.Map({ container: container.current,
+    const current = new maplibregl.Map({ ...MAP_VIEW_CONSTRAINTS, container: container.current,
       center: openingCamera?.center ?? (initial ? [initial.lon, initial.lat] : [state.centerLon, state.centerLat]),
-      zoom: openingCamera?.zoom ?? (initial ? 9 : 5), bearing: openingCamera?.bearing ?? 0, pitch: openingCamera?.pitch ?? 0,
+      zoom: openingCamera?.zoom ?? (initial ? MAP_RIDER_ZOOM : MAP_STATE_OVERVIEW_ZOOM), bearing: openingCamera?.bearing ?? 0, pitch: openingCamera?.pitch ?? 0,
       interactive: true, canvasContextAttributes: { preserveDrawingBuffer: true }, attributionControl: false });
     const stopTrackingCamera = trackMapOpeningCamera(current);
     void import("./RadarMap");
@@ -94,7 +108,7 @@ export default function HomeMapPreview({ rider, aircraft }: { rider: Point | nul
       const position = latestRider.current;
       centeredOnRider.current = Boolean(position);
       popup.current?.remove();
-      if (position) current.easeTo({ center: [position.lon, position.lat], zoom: 9, bearing: 0, pitch: 0,
+      if (position) current.easeTo({ center: [position.lon, position.lat], zoom: MAP_RIDER_ZOOM, bearing: 0, pitch: 0,
         duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300 });
     };
     resetPreview.current = recenter;
@@ -134,6 +148,18 @@ export default function HomeMapPreview({ rider, aircraft }: { rider: Point | nul
     current.on("rotate", () => setBearing(current.getBearing()));
     const stopColorMode = setMapDisplayStyle(current, "radar");
     current.on("load", () => {
+      // Saved state/region and GPS can resolve while the style is loading.
+      // Use their latest values without replacing a transferred or user-adjusted view.
+      if (!openingCamera && !userInteracted.current) {
+        const position = latestRider.current;
+        const latestState = selectedStateRef.current;
+        current.jumpTo({
+          center: position ? [position.lon, position.lat] : [latestState.centerLon, latestState.centerLat],
+          zoom: position ? MAP_RIDER_ZOOM : MAP_STATE_OVERVIEW_ZOOM,
+        });
+        centeredOnRider.current = Boolean(position);
+      }
+      lastStateRef.current = selectedStateRef.current;
       current.addSource("preview-points", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       current.addLayer({ id: "preview-points", type: "circle", source: "preview-points", paint: {
         "circle-radius": 5,
@@ -160,12 +186,22 @@ export default function HomeMapPreview({ rider, aircraft }: { rider: Point | nul
   }, []);
   useEffect(() => {
     if (!map) return;
+    const previous = lastStateRef.current;
+    lastStateRef.current = selectedState;
+    if (previous.code === selectedState.code && previous.centerLat === selectedState.centerLat
+      && previous.centerLon === selectedState.centerLon) return;
+    userInteracted.current = true;
+    map.easeTo({ center: [selectedState.centerLon, selectedState.centerLat], zoom: MAP_STATE_OVERVIEW_ZOOM,
+      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300 });
+  }, [map, selectedState]);
+  useEffect(() => {
+    if (!map) return;
     const points: GeoJSON.Feature[] = [];
     if (rider) {
       points.push({ type: "Feature", properties: { rider: true }, geometry: { type: "Point", coordinates: [rider.lon, rider.lat] } });
       if (!centeredOnRider.current && !userInteracted.current) {
         centeredOnRider.current = true;
-        map.jumpTo({ center: [rider.lon, rider.lat], zoom: 9 });
+        map.jumpTo({ center: [rider.lon, rider.lat], zoom: MAP_RIDER_ZOOM });
       }
     }
     (map.getSource("preview-points") as GeoJSONSource)?.setData({ type: "FeatureCollection", features: points });

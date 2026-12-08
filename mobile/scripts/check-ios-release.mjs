@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { checkIosBackend } from "./check-ios-backend.mjs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -6,14 +7,19 @@ import { fileURLToPath } from "node:url";
 const mobile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = path.join(mobile, "ios/App/App");
 const errors = [];
-const backend = JSON.parse(fs.readFileSync(path.join(mobile, "backend.json"), "utf8"));
+const backend = JSON.parse(fs.readFileSync(path.join(mobile, "ios-backend.json"), "utf8"));
 try {
   execFileSync(process.execPath, [path.join(mobile, "scripts/generate-backend-config.mjs"), "--check"]);
+  checkIosBackend(path.join(app, "public"));
   const packaged = JSON.parse(fs.readFileSync(path.join(app, "public/bundle-info.json"), "utf8"));
-  if (packaged.membershipPreview !== false) errors.push("The App Store interface must exclude the saved membership preview. Rebuild with the default build:web command.");
-  if (packaged.backend !== backend.url) errors.push("The bundled app must use the same Supabase endpoint as the native widget. Run npm run sync:ios.");
+  if (packaged.membershipPreview !== false) errors.push("The App Store interface must exclude the saved membership preview. Rebuild with the build:web:ios command.");
+  if (packaged.testRider !== false) errors.push("Distribution builds must exclude the dummy rider.");
+  if (process.argv.includes("--elite-testflight")) {
+    if (packaged.eliteTestFlight !== true || packaged.membershipEnabled !== true) errors.push("Build the Elite TestFlight interface first.");
+  } else if (packaged.membershipEnabled === true) errors.push("Elite distribution requires the explicit --elite-testflight check.");
+  if (packaged.platform !== "ios" || packaged.backend !== backend.url || packaged.iosBackend !== backend.url) errors.push("The bundled app must use the same AWS endpoint as the native widget. Run npm run sync:ios.");
 } catch {
-  errors.push("Generate and sync the Supabase app/widget configuration before release.");
+  errors.push("Generate and sync the AWS app/widget configuration before release.");
 }
 const requireSigning = process.argv.includes("--require-signing");
 const readPlist = (file) => JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", file], { encoding: "utf8" }));
