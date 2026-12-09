@@ -1,5 +1,45 @@
 # Elite subscriptions
 
+## December 9, 2026 — slider product verification deployed
+
+App Store Connect has nine one-month products in the OOS Elite group. The eight
+support options have U.S. availability, English (U.S.) localization, and exact
+monthly prices of $15, $20, $25, $30, $35, $40, $45 and $50. App Store Connect
+shows all nine products at level 1 after the owner saved the level changes.
+The owner confirmed the slider works on their iPhone running build 261. The
+group remains in Prepare for Submission. End-to-end purchase activation on
+the device has yet to be verified.
+
+AWS schema migration 004 and the updated Features verifier are live. The
+verifier accepts all nine exact IDs and checks current signed Apple status
+before granting the same Elite entitlement at each price. The Schema Lambda
+passed synthetic activation tests in a transaction that rolled back both before
+and after the migration committed. Thirteen Apple verifier and tester activation
+unit tests passed. Live endpoints rejected an unauthenticated activation and a
+notification without a signed payload.
+
+The update was derived from the live Lambda bundles. Preserve the Features
+artifact and tester environment variables when reconciling the stack. The
+`iphone-services/elite-slider-20261209/` prefix contains `schema.zip` and
+`features.zip` under the existing OOS backend asset bucket. Local originals and
+verified deployment packages are in `.local/elite-slider-backend/`.
+
+## December 9, 2026 — phone build 261 restores App Store access
+
+At the owner’s request, installed and launched **1.0.5 (261)** only on their
+iPhone. The interface uses `elite-testflight` mode with `storeDisconnected:false`;
+the signed Release app is compiled with `OOS_ELITE` and without DEBUG or
+`OOS_ELITE_TESTING`. Saved tester activation does not grant access in this build.
+Elite requires a verified current Apple transaction and AWS entitlement sync;
+purchase, Restore Purchases and subscription management use StoreKit again.
+The existing speed-sharing fix and brighter off-state toggles remain included.
+
+Paywall flow checks, release checks, archive/signature verification, installed
+version and launch passed. Binary inspection confirmed the tester activation
+method/keys are absent and the invitation is empty. No TestFlight upload, branch
+push, backend change or change to other testers was made. A successful live
+Apple purchase remains unverified. Receipts: `.local/phone-update-261/`.
+
 ## December 8, 2026 — builds 258–259 store-disconnected testing
 
 At the owner's request, the explicit `OOS_ELITE_TESTING` build bypasses StoreKit product loading, transaction observation, purchase, restore and subscription management. The membership screen offers **Activate Elite Testing** and **Switch to Free**, with no pricing or renewal language. The selected mode persists independently of Debug preferences. Standard `OOS_ELITE` builds continue to use verified Apple purchases.

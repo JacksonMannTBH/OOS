@@ -48,7 +48,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Out Of Sight uses your location for maps, aircraft distances, widgets, and ride statistics. Active rides and Live Tracking use location while locked or using other apps, until you stop each session.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Out Of Sight uses your device heading to orient Ride Mode and motion sensors to estimate calibrated acceleration, braking and cornering G-force during rides. When Lean and Pitch is enabled, motion sensors also estimate your bike's lean and pitch angles for your ride summary.</string>
+	<string>Out Of Sight uses motion sensors to move the Start Ride reflection when you tilt your phone and to estimate calibrated acceleration, braking, and cornering G-force during rides. When Lean and Pitch is enabled, motion sensors also estimate your bike's lean and pitch angles for your ride summary. Your device heading orients Ride Mode.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>

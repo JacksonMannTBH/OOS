@@ -7,6 +7,7 @@ import { SS_TOKENS } from "@/lib/tokens";
 import { useRideLaunchPreflight } from "@/lib/hooks/useRideLaunchPreflight";
 import { getRideRecorderStatus, startRideRecording } from "@/lib/ride-recording";
 import { useRideRecorder } from "@/lib/hooks/useRideRecorder";
+import { useRideButtonTilt } from "@/lib/hooks/useRideButtonTilt";
 import { RideDialog } from "./RideDialog";
 import { getLiveTrackingStatus, hasNativeLiveTracking, startLiveTracking, stopLiveTracking } from "@/lib/live-tracking";
 
@@ -24,6 +25,8 @@ export function TakeOffButton({ variant = "hero", style, children }: Props) {
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const { status } = useRideRecorder();
+  const shine = variant === "hero" && !busy && !status?.active;
+  const buttonRef = useRideButtonTilt(shine && status !== null);
   const compact = variant === "compact";
   const plain = variant === "plain";
 
@@ -68,12 +71,13 @@ export function TakeOffButton({ variant = "hero", style, children }: Props) {
   return (
     <>
     <button
+      ref={buttonRef}
       type="button"
       onClick={() => void onTakeOff()}
       disabled={busy}
       aria-label={label}
       className={variant === "hero" ? "ss-start-ride-button" : undefined}
-      data-shine={variant === "hero" && !busy && !status?.active ? "true" : undefined}
+      data-shine={shine ? "true" : undefined}
       style={{
         boxSizing: "border-box",
         width: compact || plain ? "auto" : "min(100%, 460px)",

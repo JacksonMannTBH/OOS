@@ -15,6 +15,19 @@ const bundle = await build({bundle:true,write:false,platform:'browser',format:'i
       return Response.json({riders:[f.rider],serverTime:Date.now()});};
     f.stop=subscribeRiders({west:-123,east:-121,south:47,north:48},riders=>
       f.emissions.push({time:Date.now(),riders:riders.map(r=>({...r}))}));
+    f.startWide=()=>{
+      const now=Date.now();
+      const west={...f.rider,capturedAt:now,expiresAt:now+45000};
+      const east={...west,id:'22222222-2222-4222-8222-222222222222',username:'EastRider',lon:-114};
+      window.fetch=async(url)=>{
+        const query=new URL(url,location.href==='about:blank'?'https://fixture.invalid':location.href).searchParams;
+        if(Number(query.get('west'))===-124) return Response.json({riders:f.clearWest?[]:[west],serverTime:Date.now()});
+        return f.clearWest?new Response(null,{status:503}):Response.json({riders:[east],serverTime:Date.now()});
+      };
+      f.stop=subscribeRiders([{west:-124,east:-116,south:47,north:48},{west:-116,east:-110,south:47,north:48}],riders=>{
+        f.wide=riders.map(r=>r.username).sort();
+      });
+    };
   `},plugins:[{name:'isolated-transport',setup(build){
     build.onResolve({filter:/^\.\/(backend-realtime|apple-backend|rider-profile-client)$/},args=>({path:args.path,namespace:'fixture'}));
     build.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'js',contents:
@@ -47,5 +60,13 @@ try {
   const stopped=await page.evaluate(()=>window.riderTiming.requests.length);
   await page.clock.runFor(30000);
   assert.equal(await page.evaluate(()=>window.riderTiming.requests.length),stopped,'Unsubscribing stops polling');
-  console.log('PASS rider feed: ten-second refresh, unchanged-data deduplication, trip totals, offline expiry and cleanup');
+  await page.evaluate(()=>window.riderTiming.startWide());
+  await page.waitForFunction(()=>window.riderTiming.wide?.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.riderTiming.wide),['EastRider','TimingTest']);
+  await page.evaluate(()=>window.riderTiming.clearWest=true);
+  await page.clock.runFor(10000);
+  await page.waitForFunction(()=>window.riderTiming.wide?.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.riderTiming.wide),['EastRider'],'A missing rider clears only from a successfully refreshed area');
+  await page.evaluate(()=>window.riderTiming.stop());
+  console.log('PASS rider feed: ten-second refresh, deduplication, trip totals, offline expiry, cleanup, and partial wide-view refresh');
 } finally {await browser.close();}

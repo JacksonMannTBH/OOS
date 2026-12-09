@@ -139,21 +139,22 @@ Enabling speed again waits for a new valid location sample.
 
 ## Maps and authorization
 
-Home, main and Ride Mode maps show other visible Elite riders from zoom 6 up
+Home, main and Ride Mode maps show other visible Elite riders from zoom 5 up
 to (but not including) zoom 11. Crossing the close-zoom cutoff immediately
 removes rider icons and open popups, stops the rider subscription, and aborts
 pending reads. Zooming back out fetches fresh riders; stale callbacks cannot
-restore old markers. The existing minimum zoom of 6 remains in place.
+restore old markers.
 This is a display restriction, not coordinate anonymization: the backend still
 returns precise locations to eligible wider map views.
 All membership levels can view these riders, matching the settings copy.
-Each marker opens the username and optional MPH; the selected icon is rendered
-from bundled, validated source paths. The current installation's own marker is
-excluded.
+Nearby riders whose icons overlap share two individually outlined icons with
+a count above them. The attached card scrolls through the individual riders.
+It displays MPH when the rider shares speed. Icon artwork uses bundled paths,
+and the map excludes the current installation's own marker.
 
-Reads are bounded to the viewport, at most eight degrees per axis and 200
-visible riders. Private receive-only Realtime rooms cover two-degree cells, at
-most 25 rooms per viewport. No client INSERT policy is added. Coordinates are
+Wide views use several bounded snapshot requests, each at most eight degrees
+per axis and 200 riders. Single-area views can use private receive-only Realtime
+rooms covering two-degree cells, up to 25 rooms. Coordinates are
 broadcast from the server through ephemeral REST broadcasts and never through
 stored database broadcasts or aircraft channels. Database broadcasts contain
 only removal tombstones. A bounded 15-second snapshot reconciliation repairs

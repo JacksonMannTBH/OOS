@@ -3,14 +3,14 @@
 This directory contains the Capacitor Android and iPhone projects. The existing Bubblewrap/TWA
 project remains in `../android` as a recoverable fallback.
 
-## Current Android handoff — December 7, 2026
+## Current Android handoff — December 9, 2026
 
 Use branch **`codex/android-build-250-handoff`** and start with
 [`docs/android-build-250-handoff.md`](../docs/android-build-250-handoff.md).
-It contains shared source and native/backend references through installed iPhone **1.0.5 (260)** and TestFlight **1.0.5 (259)**, including the animated eye,
-ride-summary sharing, map performance changes, rider privacy/cards/timing,
-Elite testing/access rules, first-visit panel, brighter switches and live-speed
-sharing fix. Build 260 was not uploaded to TestFlight.
+It contains shared source and native/backend references through installed iPhone
+**1.0.5 (274)**, including the rider map grouping, attached cards, holographic
+Elite styling, paid price slider and iPhone Start Ride tilt reference. TestFlight
+build **1.0.5 (259)** is the earlier store-disconnected tester reference.
 
 Android still needs native recorder/Live Tracking/sharing bridges, Google Play
 billing with AWS verification, and migration of its legacy network path to
@@ -60,8 +60,8 @@ for the existing upload-key password without printing it and writes
 
 ## iPhone / Xcode
 
-The release details below are historical. The current AWS/Elite configuration
-and TestFlight build 250 are documented in
+The release details below are historical. The paid Apple Elite configuration
+and earlier TestFlight builds are documented in
 [`docs/elite-subscriptions.md`](../docs/elite-subscriptions.md).
 
 Release status (October 12, 2026): build **1.0 (11)** was uploaded, processed, and submitted

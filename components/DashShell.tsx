@@ -115,7 +115,8 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
         <div className="ss-home-overview">
         <LiveTrackingButton mockOn={mockOn} style={{
           position: "absolute", top: "var(--ss-home-control-top, calc(env(safe-area-inset-top, 0px) + 12px))",
-          left: "var(--ss-home-control-side, clamp(14px, 5vw, 20px))", zIndex: 3,
+          left: "var(--ss-home-control-side, clamp(14px, 5vw, 20px))",
+          right: "calc(var(--ss-home-control-side, clamp(14px, 5vw, 20px)) + 48px)", zIndex: 3,
         }} />
         <SettingsButton
           label=""

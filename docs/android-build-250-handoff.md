@@ -1,24 +1,53 @@
-# Android handoff — OOS features through phone build 260
+# Android handoff — OOS features through phone build 274
 
-Updated December 8, 2026. Continue using **`codex/android-build-250-handoff`**.
+Updated December 9, 2026. Continue using **`codex/android-build-250-handoff`**.
 The filename and branch are retained so existing Android checkouts can pull the
-update. Base: the build-250 handoff at `6fe78e6`.
+update. The previous handoff ended at build 260 (`b424711`).
 
-Latest phone reference: **OOS 1.0.5 (260)**, installed and launched on the owner's
-iPhone. Latest distributed TestFlight reference: **259**, available to the
-existing group and all 11 individual testers. Builds 258 onward use explicit
-free Elite testing with Apple purchases disconnected. Build 260 includes the
-shared-speed fix and brighter off-state Elite switches; it was **not uploaded
-to TestFlight**. Phone-to-phone confirmation of the speed fix remains pending.
+Latest phone reference: **OOS 1.0.5 (274)**, installed and launched on the owner's
+iPhone. Builds 261–274 use paid Apple Elite access. The distributed TestFlight
+reference from this handoff is **259**, which uses explicit store-disconnected
+Elite testing. Builds 261–274 were installed locally. The owner confirmed the
+paid price slider worked on build 261. End-to-end purchase activation remains
+unverified.
 
-This is an implementation handoff, **not a release-ready Android build**.
-No Android native features, Play products, Android version numbers or live
-backend settings were changed in preparing it. No APK/AAB was signed or uploaded.
-The previous [build-234 handoff](android-build-192-handoff.md) remains useful
-for gauges, fonts, calibration and pig sightings, but its membership exclusions
-and backend guidance are superseded by this document.
+This handoff carries shared UI, rider feed changes and native reference code.
+The Android release still needs Google Play billing, AWS installation identity,
+native ride and sharing features, and device validation. See the
+[build-234 handoff](android-build-192-handoff.md) for gauges, fonts, calibration
+and pig sightings.
 
-## Changes since build 250
+## Changes since phone build 260
+
+- **Rider map pins:** riders are visible at zoom **5 ≤ zoom < 11**. The feed splits
+  wide views into bounded snapshots and preserves the existing expiry and stale
+  callback rules. Nearby overlapping riders share a pin that displays two
+  individually outlined icons and the total count above them. Each grouped pin has
+  a 44 × 44 CSS-pixel tap target. Zooming in separates the riders when their
+  projected positions allow it.
+- **Rider cards:** the 224 CSS-pixel card scales down on compact maps, stays
+  centered above the pin, and pans the map into view when opened near an edge.
+  Large groups scroll through individual rider profiles. Speed, Distance and
+  Duration have separate label/value columns. A duration such as `1 hr 42 min`
+  stays together when its column moves to a new row. The Elite tag opens
+  Membership when memberships are enabled.
+- **Elite styling:** the Settings membership banner, membership dialog, Home
+  Become Elite action and rider tags use holographic accents and white text.
+  Become Elite sits beside Start Live Tracking once the membership status is
+  ready for a Free user and native Live Tracking is available.
+- **Pricing:** the paid slider omits the two printed endpoints and displays the
+  selected localized monthly amount. The nine U.S. Apple options are $9.99, $15,
+  $20, $25, $30, $35, $40, $45 and $50. Each grants the same Elite entitlement.
+  The Android purchase implementation needs Google Play products and
+  store-aware AWS verification. See [Elite subscriptions](elite-subscriptions.md)
+  for the Apple configuration and migration 004 deployment record.
+- **Start Ride:** the button is solid gold with a pale shimmer. The iPhone moves
+  the shimmer with foreground-only Core Motion tilt, in rendered screen
+  coordinates. Android currently displays a static highlight. Reduce Motion
+  suppresses it. The iPhone bridge in `ScreenAwakePlugin.swift` and
+  `lib/hooks/useRideButtonTilt.ts` are the reference for an Android sensor port.
+
+## Builds 251–260 (historical)
 
 - **Live shared speed:** the iPhone sender no longer requires GPS speed accuracy
   <= 3 m/s to publish otherwise valid current speed. That stricter cutoff stays
@@ -49,20 +78,18 @@ and backend guidance are superseded by this document.
   Purchase remains tappable when cached product lookup is empty, and explicit
   action errors allow retry. Quiet background lookup does not add retry/error
   controls. Disconnected testing replaces pricing/renewal/restore UI with free
-  activation. The Apple product-availability failure remains unresolved; do not
-  describe the testing bypass as a working production purchase flow.
+  activation. By build 260 the owner was still using the tester activation path.
 - **Other shared updates:** first-run Home introduction, compact Recent Rides
   control, existing Start Ride shine, optional AI label on share images, share
   generation feedback, route endpoint sizing and membership banner shimmer.
-  The later request to extend Start Ride shimmer was cancelled; no additional
-  color-mode shimmer change was made. Introduction persistence/behavior is in
+  Introduction persistence and behavior are in
   `docs/app-introduction.md`.
 - **Takeoff notification copy:** shared copy and AWS patch reference restore
   Plane Above / Heli Above with the tail in the body. Keep existing delivery,
   exclusion and expiry behavior; see `docs/aws-notifications.md`.
 
-The source includes AWS testing activation and support-price migration 4 as
-references. Publishing this branch deploys neither. Future AWS stack updates
+The source includes references for AWS tester activation and support-price
+migration 004. Future AWS stack updates
 must preserve the live tester invitation hash/deadline and directly patched
 artifacts. **ADSB.fi remains the selected aircraft supplier**; preserve the live
 schedule and legacy resource names, including names containing `adsblol`.
@@ -90,8 +117,8 @@ branch, merge this handoff into that branch and preserve its native work.
 Use **`mobile/android`** (Capacitor), not the older root `android/` TWA project.
 Retain the Android machine's `google-services.json`, SDK configuration and Play
 upload key. Checked-in Android versioning remains `versionCode 7` /
-`versionName 1.1.5`; choose the next code using Play Console's actual highest
-uploaded code. iPhone build 260 does not determine the Android version code.
+`versionName 1.1.5`. Use the highest uploaded Android version code in Play
+Console to select the next Android version.
 
 The commands above validate the current **baseline**, not Elite parity. Normal
 `build:web`/`sync` still strip membership screens and native billing, while the
@@ -109,9 +136,9 @@ as a substitute. Preview mode does not implement Android billing or GPS.
 | Ride sharing | Share image matches the app's ride summary via `RideSummaryContent.tsx`. Borderless share box; no Story/Post selector; no visible Share Ride or Ride summary heading; button says Share. Large centered OOS logo/name above the stats. Route and Top speed remain optional. Current export is one 1080×1920 PNG; `RideShareDialog.tsx`, `lib/ride-share-card.ts`, `app/globals.css`. |
 | Membership | Free and Elite only; do not recreate a paid Pro tier. Retain internal `pro` compatibility fields where required by existing bridge contracts. Core recording, history, stats, Live Tracking, takeoff notifications, sharing a saved ride, and aircraft paths stay free. |
 | Elite features | Elite rider profile/icons/visibility plus Nationwide Map, Color Mode and Distance colors. `lib/membership-features.ts` is the shared access definition. The default color-mode label is Default (stored ID remains `color`). Free uses selected-state aircraft and default palettes. Saved paid choices survive expiry and become effective again on renewal. |
-| Purchase panel | Monthly Elite is US $9.99 with no free trial. Use localized store pricing. Restore Purchases, Terms and Privacy align on one row where space permits. One-time first-visit panel waits for a ready membership result; existing Elite users skip it. Not now dismisses it. Native Preferences key `oos_elite_welcome_seen_v1` survives updates/cache clearing and is not cleared by Reset preferences. |
-| Rider map markers | Center icons in their boxes and scale down as zoom decreases. No names beneath map icons. Other riders appear only at zoom **6 ≤ zoom < 11**. Crossing the upper cutoff removes icons and open cards immediately and stops the feed; stale callbacks must not restore them. |
-| Rider cards | Name inside the card, Elite tag in the upper-right, optional speed, current-ride distance and Duration. No X close button; tapping map/same icon dismisses. Do not display internal profile IDs. `components/RiderLayer.tsx`. |
+| Purchase panel | Elite starts at US $9.99/month with no trial. Use localized verified store pricing and grant the same access at each configured amount. Restore Purchases, Terms and Privacy align on one row where space permits. The first-visit panel waits for ready membership, shows once for Free users, and closes with Not now. Preserve `oos_elite_welcome_seen_v1` across upgrades, cache clearing and Reset preferences. |
+| Rider map markers | Other riders appear at zoom **5 ≤ zoom < 11**. Individual icons scale down on zoom-out. Overlapping riders use two individually outlined icons with a total count. Rider names appear in the card. Crossing a cutoff immediately clears markers, cards and the feed, including late callbacks. |
+| Rider cards | Open centered above the pin. Grouped cards scroll through each rider. Show the visible name and tappable Elite tag, optional speed, current-ride distance and duration. Keep units with values. Tap the map or the same pin to dismiss. `components/RiderLayer.tsx`. |
 | Rider data | Send and read current rider data every **10 seconds** while applicable; preserve expiry checks between reads. Distances/durations come directly from the active recorder, not saved history. Visibility and speed are separate opt-ins; defaults are off. |
 | Rider identity | Duplicate display names, including case variants, are allowed. Existing validation still permits 1–20 letters, digits or underscores. Internal IDs/capabilities identify installations. No profile recovery/account system is requested. Restoring a subscription restores access, not the old profile. |
 | Retention | One latest position per rider, replaced on accepted updates; 45-second lease and minute cleanup. End Ride/hide/revocation removes presence. No route history upload. Private rider reads use `no-store`; do not put positions in a public CDN cache. |
@@ -192,6 +219,7 @@ before widening those platform checks.
 | --- | --- |
 | `OOSRideRecorder` | Summary-only `status()` and `history()`, on-demand `ride({id})`, explicit start/finish/delete, ten saved summaries/routes and lifetime stats. Match current TypeScript types and Swift history migrations. Keep parsing/route serialization off the main thread. |
 | Motion methods | `gForceStatus`, `leanStatus`, calibration, independent peak resets and configuration. Normalize Android sensor axes; retain 200 ms peak confirmation, fresh-reading limits and the `lateralReference: "load"` migration where applicable. Previous handoff and `docs/ride-motion.md` define gauges/calibration. |
+| Start Ride shimmer | The iPhone's `watchButtonTilt`/`clearButtonTilt` bridge reports screen-relative tilt on Home. Android shows the static CSS highlight until it has a sensor bridge. For motion parity, normalize both landscape orientations and respect foreground visibility and Reduce Motion. |
 | `OOSLiveTracking` | Android ongoing aircraft notification with current distance/status, update time, exclusions and effective colors. Preserve stale observation timestamps, landing/expiry handling and unavailable-data behavior. ActivityKit/Dynamic Island/CarPlay are iPhone references, not Android functionality. |
 | Location/UI support | Equivalent shared location ownership, foreground-only map/preflight/police fixes, orientation/wake and permission handling. Wire native implementations before claiming support. |
 
@@ -258,7 +286,23 @@ supersede those behaviors. Do not reapply historical migrations to live data.
 
 ## Validation and Android release checklist
 
-### Current build-260 handoff
+### Build 274 handoff validation
+
+Mobile TypeScript, 284 shared unit tests, 10 rider API tests, rider feed timing,
+WebKit and Chromium rider map checks, and the Apple paywall regression passed.
+The visual checks cover pin grouping and separation, the count and tap area, the
+card attachment point, zoom cutoffs, and expiry. The shared UI preview also
+builds with the real membership and rider components available for development.
+
+The standard Android web build and Capacitor sync passed. All 216 generated
+files match their Android copies, with 218 total packaged files. The standard
+package uses the legacy transport and its release flags exclude membership,
+the rider layer, preview, the dummy rider and tester activation. The shared UI
+preview is separate from that package. A native Gradle build and physical
+Android testing remain release steps. Validation receipts are in
+`.local/android-handoff-274/` on the release Mac.
+
+### Previous build-260 validation (historical)
 
 Checked the updated branch in the isolated handoff worktree: **284 shared tests**,
 **10 rider API/feed tests**, **18 AWS reference tests** (Apple subscriptions,

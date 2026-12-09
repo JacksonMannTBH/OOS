@@ -13,7 +13,7 @@ export const RIDER_TTL_MS = 45_000;
 export const RIDER_REFRESH_INTERVAL_MS = 10_000;
 // Show other riders only on area-level maps, never at close street zooms.
 // This is a display cutoff; the shared coordinates themselves are not blurred.
-export const RIDER_MIN_MAP_ZOOM = 6;
+export const RIDER_MIN_MAP_ZOOM = 5;
 export const RIDER_MAX_MAP_ZOOM = 11;
 export const RIDER_PREFERENCES_KEY = "oos_elite_ui_preferences";
 export const RIDER_PROFILE_CHANGED = "oos:rider-profile";
@@ -29,6 +29,37 @@ export function riderTopics(bounds: RiderBounds): string[] {
 }
 export function validRiderBounds(b: RiderBounds): boolean {
   return Object.values(b).every(Number.isFinite) && b.west >= -180 && b.east <= 180 && b.south >= -90 && b.north <= 90 && b.east > b.west && b.north > b.south && b.east - b.west <= 8.001 && b.north - b.south <= 8.001;
+}
+
+export function riderInBounds(r: SharedRider, b: RiderBounds): boolean {
+  return r.lon >= b.west && r.lon <= b.east && r.lat >= b.south && r.lat <= b.north;
+}
+
+/** Split wide viewports into requests that fit the server's eight-degree limit. */
+export function riderViewportBounds(view: RiderBounds, center: { lng: number; lat: number }): RiderBounds[] {
+  if (![...Object.values(view), center.lng, center.lat].every(Number.isFinite)) return [];
+  // Quantize the padded viewport so small GPS-follow movements can reuse it.
+  const pad = .05;
+  const roundDown = (n: number) => Math.floor(n * 10) / 10;
+  const roundUp = (n: number) => Math.ceil(n * 10) / 10;
+  // Bound the maximum interest area on unusually large displays.
+  const west = roundDown(Math.max(view.west - pad, center.lng - 16));
+  const east = roundUp(Math.min(view.east + pad, center.lng + 16));
+  const south = Math.max(-90, roundDown(Math.max(view.south - pad, center.lat - 12)));
+  const north = Math.min(90, roundUp(Math.min(view.north + pad, center.lat + 12)));
+  const bounds: RiderBounds[] = [];
+  for (let x = west; x < east;) {
+    const world = Math.floor((x + 180) / 360);
+    const nextX = Math.min(east, 180 + world * 360, x + 8);
+    for (let y = south; y < north;) {
+      const nextY = Math.min(north, y + 8);
+      const tile = { west: x - world * 360, east: nextX - world * 360, south: y, north: nextY };
+      if (validRiderBounds(tile)) bounds.push(tile);
+      y = nextY;
+    }
+    x = nextX;
+  }
+  return bounds;
 }
 export function isSharedRider(value: unknown): value is SharedRider {
   if (!value || typeof value !== "object") return false;
@@ -56,7 +87,7 @@ export class RiderCollection {
     return true;
   }
   list(now = Date.now()): SharedRider[] { return [...this.values.values()].filter(r => r.expiresAt > now); }
-  removeMissing(ids: Set<string>, canRemove: (id: string) => boolean) {
-    for (const id of this.values.keys()) if (!ids.has(id) && canRemove(id)) this.values.delete(id);
+  removeMissing(ids: Set<string>, canRemove: (id: string, rider: SharedRider) => boolean) {
+    for (const [id, rider] of this.values) if (!ids.has(id) && canRemove(id, rider)) this.values.delete(id);
   }
 }

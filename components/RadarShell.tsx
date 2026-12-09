@@ -4,7 +4,7 @@ import { MapHeadingCone } from "./MapHeadingCone";
 import { watchDevicePosition } from "@/lib/device-location";
 import { setAutomaticallyDetectedCaliforniaRegion } from "@/lib/california-regions";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import nextDynamic from "next/dynamic";
 import Link from "next/link";
 import type { Map as MaplibreMap } from "maplibre-gl";
@@ -102,6 +102,7 @@ export function RadarShell({
   const [rider, setRider] = useState<RiderPos | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [map, setMap] = useState<MaplibreMap | null>(null);
+  const mapHeaderRef = useRef<HTMLElement>(null);
   const [showRings, setShowRings] = useState(false);
   const [showFlightPaths, setShowFlightPaths] = useState(false);
   const [selectedTail, setSelectedTail] = useState<string | null>(null);
@@ -247,7 +248,7 @@ export function RadarShell({
       />
       <MapHeadingCone map={map} rider={rider} />
       <PoliceSightingLayer map={map} sightings={policeSightings} interactive />
-      <RiderLayer map={map} enabled={!mockOn} />
+      <RiderLayer map={map} enabled={!mockOn} topOverlay={mapHeaderRef} />
       <RadarLayerControls
         ringsActive={showRings}
         onToggleRings={() => setShowRings((v) => !v)}
@@ -313,6 +314,7 @@ export function RadarShell({
       />
 
       <MapHeader
+        headerRef={mapHeaderRef}
         airborne={visibleFlights}
         kind={status.kind}
         onSelect={(tail) => {
@@ -350,10 +352,12 @@ function MapRideIcon() {
 }
 
 function MapHeader({
+  headerRef,
   airborne,
   kind,
   onSelect,
 }: {
+  headerRef: RefObject<HTMLElement>;
   airborne: Aircraft[];
   kind: StatusKind;
   onSelect: (tail: string) => void;
@@ -363,6 +367,7 @@ function MapHeader({
 
   return (
     <header
+      ref={headerRef}
       className="ss-map-header"
       role="status"
       aria-live="polite"

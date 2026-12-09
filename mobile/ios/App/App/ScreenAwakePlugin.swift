@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import Capacitor
+import CoreMotion
 
 @objc(OOSScreenAwakePlugin)
 public class ScreenAwakePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -10,32 +11,40 @@ public class ScreenAwakePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "acquire", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "release", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "orientationStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setOrientationLocked", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setOrientationLocked", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchButtonTilt", returnType: CAPPluginReturnCallback),
+        CAPPluginMethod(name: "clearButtonTilt", returnType: CAPPluginReturnPromise)
     ]
     private var leases = Set<String>()
     private var observers: [NSObjectProtocol] = []
     private var urlObservation: NSKeyValueObservation?
     private var loadingObservation: NSKeyValueObservation?
+    private let buttonMotion = CMMotionManager()
+    private var buttonTiltCall: CAPPluginCall?
 
     public override func load() {
         for name in [UIApplication.willResignActiveNotification, UIApplication.didBecomeActiveNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 if note.name == UIApplication.willResignActiveNotification {
                     UIApplication.shared.isIdleTimerDisabled = false
+                    self?.buttonMotion.stopDeviceMotionUpdates()
                 } else {
                     self?.updateIdleTimer()
+                    self?.updateButtonMotion()
                 }
             })
         }
         urlObservation = bridge?.webView?.observe(\.url, options: [.new]) { [weak self] _, _ in
             guard let self = self else { return }
             if !self.isRidePage { self.leases.removeAll() }
+            if !self.isHomePage { self.releaseButtonTilt() }
             self.updateIdleTimer()
         }
         // A full page reload can discard JavaScript before its cleanup runs.
         loadingObservation = bridge?.webView?.observe(\.isLoading, options: [.new]) { [weak self] webView, _ in
             if webView.isLoading {
                 self?.leases.removeAll()
+                self?.releaseButtonTilt()
                 self?.updateIdleTimer()
             }
         }
@@ -81,6 +90,58 @@ public class ScreenAwakePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func watchButtonTilt(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.isHomePage, self.buttonMotion.isDeviceMotionAvailable else {
+                call.reject("Button tilt is unavailable.")
+                return
+            }
+            self.releaseButtonTilt()
+            call.keepAlive = true
+            self.bridge?.saveCall(call)
+            self.buttonTiltCall = call
+            self.updateButtonMotion()
+        }
+    }
+
+    @objc func clearButtonTilt(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let id = call.getString("id"), self.buttonTiltCall?.callbackId == id {
+                self.releaseButtonTilt()
+            }
+            call.resolve()
+        }
+    }
+
+    private var isHomePage: Bool {
+        let path = bridge?.webView?.url?.path
+        return path == "/home" || path == "/home/"
+    }
+
+    private func updateButtonMotion() {
+        guard let call = buttonTiltCall, isHomePage, UIApplication.shared.applicationState == .active,
+              !buttonMotion.isDeviceMotionActive else { return }
+        buttonMotion.deviceMotionUpdateInterval = 1.0 / 24.0
+        buttonMotion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self, weak call] motion, error in
+            guard let self, let call, self.buttonTiltCall === call, self.buttonMotion.isDeviceMotionActive,
+                  UIApplication.shared.applicationState == .active else { return }
+            if error != nil { self.releaseButtonTilt(); return }
+            guard let gravity = motion?.gravity,
+                  let right = (self.bridge?.viewController as? OOSBridgeViewController)?.compassHeadingOrientation?.screenRight else { return }
+            // Use the rendered screen's right axis so the shine tracks sideways
+            // tilt in portrait, landscape, and while rotation is locked.
+            call.resolve(["horizontal": gravity.x * right.x + gravity.y * right.y, "depth": -gravity.z])
+        }
+    }
+
+    private func releaseButtonTilt() {
+        guard let call = buttonTiltCall else { return }
+        buttonTiltCall = nil
+        buttonMotion.stopDeviceMotionUpdates()
+        call.keepAlive = false
+        bridge?.releaseCall(call)
+    }
+
     private var isRidePage: Bool {
         let path = bridge?.webView?.url?.path ?? ""
         return path == "/ride" || path.hasPrefix("/ride/")
@@ -91,6 +152,7 @@ public class ScreenAwakePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     deinit {
+        buttonMotion.stopDeviceMotionUpdates()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
     }

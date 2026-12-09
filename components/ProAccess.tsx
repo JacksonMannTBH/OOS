@@ -92,7 +92,6 @@ export function ProDetails({ onClose }: { onClose?: () => void }) {
             const product = prices[Number(event.target.value)];
             if (product) { setProductId(product.productId); setMessage(""); }
           }} />
-        {prices.length > 1 && <div className="ss-elite-pricing-limits" aria-hidden="true"><span>{prices[0]?.displayPrice}</span><span>{prices[prices.length - 1]?.displayPrice}</span></div>}
         <p id={`${sliderId}-help`} className="ss-pro-fine">Every amount includes all Elite features. Choose more if you’d like to support OOS.</p>
       </div>}
       {plan.storeDisconnected ? <>

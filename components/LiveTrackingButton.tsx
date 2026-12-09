@@ -1,6 +1,7 @@
 "use client";
 
-import { requirePro } from "@/lib/pro-access";
+import { usePro } from "@/lib/hooks/usePro";
+import { openPro, requirePro } from "@/lib/pro-access";
 import { useEffect, useId, useState } from "react";
 import {
   getLiveTrackingStatus,
@@ -12,6 +13,7 @@ import {
 import type { CSSProperties } from "react";
 
 export function LiveTrackingButton({ mockOn = false, activeOnly = false, style }: { mockOn?: boolean; activeOnly?: boolean; style?: CSSProperties }) {
+  const plan = usePro();
   const descriptionId = useId();
   const [status, setStatus] = useState<LiveTrackingStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export function LiveTrackingButton({ mockOn = false, activeOnly = false, style }
     ? "Uses your location to update aircraft distances while your screen is locked or you use another app. End Ride stops Live Tracking if the ride started it. Otherwise, use Stop Live Tracking to end background location use."
     : "Updates nearby-aircraft distances on your Lock Screen while your screen is locked or you use another app. Uses your location until you stop Live Tracking.";
   return (
-    <section aria-label="Live Tracking" style={{ position: "relative", ...style }}>
+    <section aria-label="Live Tracking" className="ss-live-tracking-actions" style={style}>
       <button
         type="button"
         onClick={() => { if (!status.enabled && !status.active) setError("Enable Live Activities for OOS in iPhone Settings."); else void toggle(); }}
@@ -81,11 +83,19 @@ export function LiveTrackingButton({ mockOn = false, activeOnly = false, style }
         title={description}
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44, padding: "0 3px", border: 0, background: "transparent", color: "rgb(var(--ss-ui-f6c431, 246, 196, 49))", cursor: busy ? "wait" : "pointer", font: "inherit", opacity: disabled ? 0.6 : 1, touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
       >
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 20, border: "1px solid rgba(var(--ss-ui-f6c431, 246, 196, 49), .55)", background: status.active ? "rgb(var(--ss-ui-f6c431, 246, 196, 49))" : "rgba(var(--ss-ui-050607, 5, 6, 7), .6)", color: status.active ? "#050505" : "rgb(var(--ss-ui-f6c431, 246, 196, 49))", fontSize: 12, fontWeight: 800 }}>
-          <span aria-hidden style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor", opacity: status.active ? 1 : 0.35 }} />
+        <span className="ss-live-tracking-pill" style={{ background: status.active ? "var(--ss-alert)" : "rgba(var(--ss-ui-050607, 5, 6, 7), .6)", color: status.active ? "#050505" : "var(--ss-alert)" }}>
+          <span aria-hidden style={{ width: 5, height: 5, flexShrink: 0, borderRadius: "50%", background: "currentColor", opacity: status.active ? 1 : 0.35 }} />
           {busy ? "Updating…" : status.active ? "Stop Live Tracking" : "Start Live Tracking"}
         </span>
       </button>
+      {plan.enabled && plan.ready && !plan.elite && <button
+        type="button"
+        className="ss-home-become-elite"
+        aria-haspopup="dialog"
+        onClick={() => openPro("elite")}
+      >
+        <span>Become Elite</span>
+      </button>}
       <span id={descriptionId} className="sr-only">{description}</span>
       {(error || status.message) && <p role="alert" style={{ position: "absolute", left: 0, top: "100%", zIndex: 4, width: "min(270px, 78vw)", padding: 12, borderRadius: 12, background: "rgb(var(--ss-ui-11120e, 17, 18, 14))", border: "1px solid rgba(var(--ss-ui-f6c431, 246, 196, 49), .5)", color: "rgb(var(--ss-ui-f6c431, 246, 196, 49))", fontSize: 14, lineHeight: 1.5, margin: 0, overflowWrap: "anywhere" }}>{error || status.message}</p>}
     </section>
