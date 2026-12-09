@@ -72,6 +72,8 @@ export function TakeOffButton({ variant = "hero", style, children }: Props) {
       onClick={() => void onTakeOff()}
       disabled={busy}
       aria-label={label}
+      className={variant === "hero" ? "ss-start-ride-button" : undefined}
+      data-shine={variant === "hero" && !busy && !status?.active ? "true" : undefined}
       style={{
         boxSizing: "border-box",
         width: compact || plain ? "auto" : "min(100%, 460px)",

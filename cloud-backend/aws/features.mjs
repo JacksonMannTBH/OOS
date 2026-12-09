@@ -4,6 +4,7 @@ import { createPoliceHandler } from '../src/police-handler.ts';
 import { database } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { appleResponse } from './apple-subscriptions.mjs';
+import { testingResponse } from './elite-testing.mjs';
 const jwks = createRemoteJWKSet(new URL('https://firebaseappcheck.googleapis.com/v1/jwks'));
 const project = process.env.FIREBASE_PROJECT_NUMBER;
 const allowed = new Set(process.env.NATIVE_APP_IDS?.split(','));
@@ -33,6 +34,7 @@ export async function http(event) {
   if (event.rawPath === '/api/rider-service/apple-notifications/production') return appleResponse(event,'Production');
   if (!(await verified(event.headers?.['x-firebase-appcheck']))) return json(401,{error:'invalid_app'});
   const path=event.rawPath;
+  if (path === '/api/rider-service/testing-membership') return testingResponse(event, database());
   if (path === '/api/rider-service/subscription') return appleResponse(event,'activate');
   if (path==='/api/map-aircraft' && method==='GET') {
     const {rows}=await database().query(`select m.snapshot->>'source' as source, m.snapshot->>'fetched_at' as fetched, m.snapshot->>'source_ok' as ok,

@@ -20,6 +20,7 @@ import { isVisibleFlight } from "@/lib/aircraft-freshness";
 import { LiveTrackingButton } from "./LiveTrackingButton";
 import { HomeBackground } from "./HomeBackground";
 import { RideHistory } from "./RideHistory";
+import { HomeIntroduction } from "./HomeIntroduction";
 import type { Aircraft, Snapshot } from "@/lib/types";
 
 const HomeMapPreview = nextDynamic(() => import("./HomeMapPreview"), { ssr: false });
@@ -187,7 +188,7 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
             alignSelf: "center",
             padding: "var(--ss-home-actions-padding, 12px clamp(14px, 5vw, 20px) calc(env(safe-area-inset-bottom, 0px) + 16px))",
             display: "grid",
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gridTemplateColumns: "56px minmax(0, 1fr)",
             gap: 12,
           }}
         >
@@ -195,17 +196,22 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
             type="button"
             className="ss-recent-rides-button"
             aria-label="Recent Rides"
+            title="Recent Rides"
             onClick={() => setHistoryOpen(true)}
             aria-haspopup="dialog"
-            style={{ width: "100%", minWidth: 0, minHeight: 56, height: "var(--ss-home-action-height, 64px)", padding: "var(--ss-home-action-padding, 0)", lineHeight: 1.25, boxSizing: "border-box", borderRadius: 18, border: "1px solid rgba(255,255,255,.24)", background: "rgb(var(--ss-ui-151613, 21, 22, 19))", color: "rgb(var(--ss-ui-f5f1e6, 245, 241, 230))", font: "inherit", fontSize: "var(--ss-home-action-font-size, 18px)", fontWeight: 800, cursor: "pointer" }}
+            style={{ width: "100%", minWidth: 0, minHeight: 56, height: 56, alignSelf: "center", display: "grid", placeItems: "center", padding: "var(--ss-home-action-padding, 0)", lineHeight: 1.25, boxSizing: "border-box", borderRadius: 18, border: "1px solid rgba(255,255,255,.24)", background: "rgb(var(--ss-ui-151613, 21, 22, 19))", color: "rgb(var(--ss-ui-f5f1e6, 245, 241, 230))", font: "inherit", fontSize: "var(--ss-home-action-font-size, 18px)", fontWeight: 800, cursor: "pointer" }}
           >
-            Recent Rides
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" />
+              <path d="M8.5 6H16a4 4 0 0 1 0 8H8a2 2 0 0 0 0 4h7.5" />
+            </svg>
           </button>
-          <div style={{ display: "grid", minWidth: 0 }}><TakeOffButton style={{ width: "100%", height: "var(--ss-home-action-height, 64px)", alignSelf: "stretch", fontSize: "var(--ss-home-action-font-size, 18px)", lineHeight: 1.25, padding: "var(--ss-home-action-padding, 0 10px)" }} /></div>
+          <div style={{ display: "grid", minWidth: 0 }}><TakeOffButton style={{ width: "100%", height: "var(--ss-home-action-height, 64px)", alignSelf: "stretch", fontSize: "var(--ss-home-start-font-size, 24px)", lineHeight: 1.25, padding: "var(--ss-home-action-padding, 0 10px)" }} /></div>
         </div>
       </main>
         <RideHistory open={historyOpen} onClose={() => setHistoryOpen(false)} />
         <AlertsOptInCard />
+        <HomeIntroduction />
     </>
   );
 }
@@ -262,7 +268,7 @@ function NearestCard({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gridTemplateColumns: "56px minmax(0, 1fr)",
               gap: 26,
               alignItems: "start",
             }}

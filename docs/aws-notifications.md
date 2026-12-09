@@ -26,7 +26,7 @@ existing AWS FirebaseMessaging secret. Authentication succeeded from both roles.
 
 ## Delivery package
 
-Only the AWS HTTP and Delivery Lambda functions were updated. Their shared
+On December 6, only the AWS HTTP and Delivery Lambda functions were updated. Their shared
 package is `notification-setup/20261206/federated-push.zip` in the existing backend
 assets bucket. SHA-256 (base64):
 `uoGQghQV039z/JILL852d6CSLOdhFEG6JPumJ18iydY=`.
@@ -41,6 +41,37 @@ code artifact; a prepared template is saved locally and has **not** been applied
 Preserve the new artifact or the credential change on future CDK/CloudFormation
 releases so they do not restore the old private-key-only check. The prepared
 full-stack template has not undergone local lint/compliance validation.
+
+### Aircraft-specific titles restored December 8, 2026
+
+The AWS queued-delivery worker had hard-coded `Aircraft airborne`, bypassing the
+previous formatter. Delivery now uses the shared
+`lib/aircraft-alerts/notification-copy.ts` helper: `Plane Above` or `Heli Above`,
+with the existing `<tail> took flight` body. Aircraft classification matches the
+older builds. Inspection of the AWS poller image confirmed that takeoff events
+already include `payload.model`; no ingestion change was needed.
+
+Only `OosMobileBackend-Delivery5F6C039D-PxJ4j0hwvNQU` received this update. Its
+current artifact is `notification-copy/20261208/delivery-takeoff-copy.zip` in
+`oosdev-backend-assets-267924476591-us-east-2`, SHA-256 (base64):
+`+xTGOu89C1hkul5uCoL5DDw+iD3UnMyWLC7f7GIP8Ls=`.
+HTTP remains on the December 6 federation artifact. No phone build is needed;
+the titles apply to future AWS takeoff notifications.
+
+`cloud-backend/aws/restore-takeoff-copy.mjs` applies the narrow change to a
+downloaded, hash-verified Delivery bundle and rejects changed/already-patched
+input. Tests cover plane/helicopter copy, navigation, exclusions, disabled
+subscriptions, state selection, expiry, and invalid tokens. Five tests passed
+against the fixture and the downloaded live bundle, and all five existing
+dispatcher tests passed. The deployed Lambda reports `Active` / `Successful`
+with the expected artifact hash; its existing SQS mapping remains enabled.
+An empty-batch invocation of the deployed worker returned HTTP 200 with no batch
+failures. Validation did not send any test notifications to users.
+
+Deployment records and the rollback bundle are in
+`.local/notification-copy-20261208/`. CloudFormation has not been updated: future
+backend releases must preserve **both** workload federation and this formatter.
+The shared original artifact in the old template would undo these changes.
 
 ## Existing live application
 

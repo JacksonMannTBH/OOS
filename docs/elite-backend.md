@@ -1,5 +1,26 @@
 # Elite rider backend
 
+## iPhone shared speed — December 8, 2026 (phone build 260)
+
+The owner reported visible iPhone riders without a Speed row on another iPhone.
+Native presence uploads required speed accuracy <= 3 m/s, while the local live
+speedometer did not. Removed that extra precision cutoff for informational live
+sharing. Negative/non-finite speed or accuracy and speeds over the API limit
+remain excluded; visibility, the speed-sharing opt-in and local privacy hold
+still apply. Recorded peak-speed filtering is unchanged. This fixes a confirmed
+code-path mismatch, but the affected phones' actual GPS readings have not been
+captured, so the reported incident's cause is not yet established.
+
+Swift policy tests, native syntax parsing, ten rider API/feed tests and the
+WebKit rider card check passed, including 0 MPH and removal of withheld speed.
+The live AWS Features code hash matches the previously inspected bundle; no
+backend change was made for this fix. At the owner’s request, build 1.0.5 (260)
+was subsequently compiled, signature-checked, installed over the existing iPhone
+app and launched successfully. It also includes the brighter off-state Elite
+toggles and retains free Elite testing. No TestFlight upload was made. Live
+phone-to-phone speed confirmation remains outstanding. Installation receipts:
+`.local/phone-update-260/`.
+
 ## AWS Elite subscriptions — December 7, 2026
 
 Build 1.0.5 (248) enables Elite in TestFlight with real StoreKit purchases and

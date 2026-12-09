@@ -7,10 +7,10 @@ project remains in `../android` as a recoverable fallback.
 
 Use branch **`codex/android-build-250-handoff`** and start with
 [`docs/android-build-250-handoff.md`](../docs/android-build-250-handoff.md).
-It contains shared source and native/backend references through the installed
-iPhone and uploaded TestFlight **1.0.5 (250)**, including the animated eye,
+It contains shared source and native/backend references through installed iPhone **1.0.5 (260)** and TestFlight **1.0.5 (259)**, including the animated eye,
 ride-summary sharing, map performance changes, rider privacy/cards/timing,
-Elite subscriptions/access rules and first-visit panel.
+Elite testing/access rules, first-visit panel, brighter switches and live-speed
+sharing fix. Build 260 was not uploaded to TestFlight.
 
 Android still needs native recorder/Live Tracking/sharing bridges, Google Play
 billing with AWS verification, and migration of its legacy network path to

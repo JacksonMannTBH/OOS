@@ -31,7 +31,8 @@ const packagedAssets = (iosBuild: boolean): Plugin => ({
 export default defineConfig(({ mode }) => {
 const membershipPreview = mode === "membership-preview";
 const iosBuild = process.env.OOS_PLATFORM === "ios";
-const eliteTestFlight = iosBuild && mode === "elite-testflight";
+const storeDisconnected = iosBuild && mode === "elite-testing";
+const eliteTestFlight = iosBuild && (mode === "elite-testflight" || storeDisconnected);
 const membershipEnabled = membershipPreview || eliteTestFlight;
 const testRider = membershipPreview && iosBuild && process.env.OOS_TEST_RIDER === "1";
 const releaseAliases = membershipEnabled ? [] : [
@@ -60,7 +61,7 @@ const membershipRelease: Plugin = {
         if (heldModules.test(id)) throw new Error("Membership preview entered the release: " + id);
       }
     }
-    this.emitFile({ type: "asset", fileName: "release-features.json", source: JSON.stringify({ membershipPreview, membershipEnabled, eliteTestFlight, testRider }) + "\n" });
+    this.emitFile({ type: "asset", fileName: "release-features.json", source: JSON.stringify({ membershipPreview, membershipEnabled, eliteTestFlight, testRider, storeDisconnected }) + "\n" });
   },
 };
 return {
@@ -72,6 +73,7 @@ return {
     "process.env.NEXT_PUBLIC_OOS_PLATFORM": JSON.stringify(iosBuild ? "ios" : "shared"),
     "process.env.NEXT_PUBLIC_MAP_STYLE_URL": JSON.stringify(process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? ""),
     "process.env.NEXT_PUBLIC_OOS_MEMBERSHIP_PREVIEW": JSON.stringify(String(membershipPreview)),
+    "process.env.NEXT_PUBLIC_OOS_MEMBERSHIP_ENABLED": JSON.stringify(String(membershipEnabled)),
     "process.env.NEXT_PUBLIC_OOS_TEST_RIDER": JSON.stringify(String(testRider)),
   },
   resolve: {

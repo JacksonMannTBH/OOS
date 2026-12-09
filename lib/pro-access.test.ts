@@ -13,6 +13,7 @@ test('Elite gates map and color settings without locking core features or erasin
   Object.defineProperty(globalThis, 'document', { configurable:true, value:{documentElement:element(),body:element()} });
   const { registerPlugin } = await import('@capacitor/core');
   const nativeCalls:string[] = [];
+  const purchases: string[] = [];
   let pro = false;
   let elite = false;
   let fails = false;
@@ -20,7 +21,7 @@ test('Elite gates map and color settings without locking core features or erasin
   const status = () => ({ ready:true, pro, elite, development:true, testingPlan:'store', displayPrice:'$4.00', productAvailable:true, expiresAt:null });
   registerPlugin('OOSPro',{ios:{
     status:async()=> { if (fails) throw new Error('Unavailable'); return status(); },
-    purchase:async()=> ({...status(),outcome}),
+    purchase:async({productId}:{productId:string})=> { purchases.push(productId); return {...status(),outcome}; },
     restore:async()=>status(),
     setTestingPlan:async({plan}:{plan:string})=> { pro=plan==='elite'; elite=plan==='elite'; return status(); },
   }});
@@ -113,6 +114,11 @@ test('Elite gates map and color settings without locking core features or erasin
     assert.equal(await access.purchasePro(),pending);
     assert.equal(access.proSnapshot().pro,false);
   }
+  await access.purchasePro('live.outofsight.elite.monthly.support50');
+  assert.equal(purchases.at(-1),'live.outofsight.elite.monthly.support50');
+  const purchaseCount = purchases.length;
+  await assert.rejects(access.purchasePro('live.outofsight.elite.monthly.support500'), /unavailable/);
+  assert.equal(purchases.length,purchaseCount);
   pro = true;
   await access.restorePro();
   assert.equal(access.proSnapshot().pro,true);

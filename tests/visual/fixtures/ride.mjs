@@ -1,7 +1,7 @@
 // Isolated native recording, location and aircraft data for packaged-app checks.
 const base = process.env.OOS_VISUAL_BASE_URL ?? "http://127.0.0.1:4183";
 
-export async function fixture(page, seeded = false, aircraftCount = 0) {
+export async function fixture(page, seeded = false, aircraftCount = 0, { introSeen = true, liveSupported = true } = {}) {
   page.setDefaultTimeout(30000);
   const aircraft = Array.from({ length: aircraftCount }, (_, i) => ({
     // Production state feeds use home_state_code; these new tails deliberately
@@ -33,7 +33,8 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
     if (url.includes("style") && !url.includes("aircraft")) return route.fulfill({ json: { version: 8, sources: {}, layers: [] } });
     return route.fulfill({ json: { aircraft, fetched_at: Date.now(), source_ok: true } });
   });
-  await page.addInitScript(({ seeded }) => {
+  await page.addInitScript(({ seeded, introSeen, liveSupported }) => {
+    if (introSeen) localStorage.setItem("oos_app_intro_seen_v1", "1");
     const ride = (id, days = 0) => ({ id, startedAt: Date.now() - days * 86400000 - 3600000,
       updatedAt: Date.now() - days * 86400000, endedAt: Date.now() - days * 86400000,
       distanceMeters: 19800, topSpeedMps: 22, durationSeconds: 3600, sampleCount: 3600,
@@ -87,7 +88,13 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
           if (method === "clearHeading") delete compass.callbacks[args.id];
           return {};
         }
-        if (plugin === "Preferences") return { value: null };
+        if (plugin === "Preferences") {
+          if (args.key === "oos_app_intro_seen_v1") {
+            if (method === "set") localStorage.setItem(args.key, args.value);
+            return { value: localStorage.getItem(args.key) };
+          }
+          return { value: null };
+        }
         if (plugin === "Geolocation") {
           if (method === "clearWatch") { location.watches = location.watches.filter(id => id !== args.id); delete location.callbacks[args.id]; }
           return position();
@@ -96,7 +103,7 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
           if (method === "start") state.live = true;
           if (method === "stop") state.live = false;
           save();
-          return { supported: true, enabled: true, active: state.live, message: "" };
+          return { supported: liveSupported, enabled: true, active: state.live, message: "" };
         }
         if (plugin === "OOSRideRecorder") {
           window.rideBridgeCalls.push({ method, id: args?.id });
@@ -147,6 +154,6 @@ export async function fixture(page, seeded = false, aircraftCount = 0) {
       },
     };
     function assertId(actual, expected) { if (!expected || actual !== expected) throw new Error("Wrong ride ID"); }
-  }, { seeded });
+  }, { seeded, introSeen, liveSupported });
   return aircraft;
 }

@@ -14,8 +14,11 @@ try {
   const packaged = JSON.parse(fs.readFileSync(path.join(app, "public/bundle-info.json"), "utf8"));
   if (packaged.membershipPreview !== false) errors.push("The App Store interface must exclude the saved membership preview. Rebuild with the build:web:ios command.");
   if (packaged.testRider !== false) errors.push("Distribution builds must exclude the dummy rider.");
-  if (process.argv.includes("--elite-testflight")) {
+  if (packaged.storeDisconnected === true && !process.argv.includes("--elite-testing")) errors.push("Store-disconnected testing requires the explicit --elite-testing check.");
+  if (process.argv.includes("--elite-testflight") || process.argv.includes("--elite-testing")) {
     if (packaged.eliteTestFlight !== true || packaged.membershipEnabled !== true) errors.push("Build the Elite TestFlight interface first.");
+    const manifest = JSON.parse(fs.readFileSync(path.join(app, "public/.vite/manifest.json"), "utf8"));
+    if (!Object.keys(manifest).some(key => /(?:^|\/)Elite\.tsx$/.test(key))) errors.push("Elite builds must include the Elite Settings route.");
   } else if (packaged.membershipEnabled === true) errors.push("Elite distribution requires the explicit --elite-testflight check.");
   if (packaged.platform !== "ios" || packaged.backend !== backend.url || packaged.iosBackend !== backend.url) errors.push("The bundled app must use the same AWS endpoint as the native widget. Run npm run sync:ios.");
 } catch {

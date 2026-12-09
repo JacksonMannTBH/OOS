@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { aircraftVehicleType } from "@/lib/aircraft-type";
+import { takeoffNotificationCopy } from "./notification-copy";
+export { takeoffNotificationCopy } from "./notification-copy";
 import { sendAircraftAlertPush } from "./web-push";
 import { sendAircraftAlertFcm } from "./fcm";
 import { isTakeoffDeliverySelected } from "./eligibility";
@@ -190,17 +191,6 @@ export function takeoffNotificationTag(
       NOTIFICATION_TAG_WINDOW_MS
     : 0;
   return `takeoff-${normalizedTail || "AIRCRAFT"}-${windowMs}`;
-}
-
-export function takeoffNotificationCopy(tail: string, model: unknown) {
-  const vehicleType = aircraftVehicleType(
-    typeof model === "string" ? model : null,
-  );
-
-  return {
-    title: vehicleType === "Helicopter" ? "Heli Above" : "Plane Above",
-    body: `${tail} took flight`,
-  };
 }
 
 async function markFailed(

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createAppleHandlers, subscriptionState, verifier, appleResponse, ELITE_PRODUCT } from './apple-subscriptions.mjs';
+import { createAppleHandlers, subscriptionState, verifier, appleResponse, ELITE_PRODUCT, ELITE_PRODUCTS } from './apple-subscriptions.mjs';
 const now=1800000000000;
 const transaction={environment:'Sandbox',bundleId:'live.outofsight.app',productId:ELITE_PRODUCT,type:'Auto-Renewable Subscription',
   originalTransactionId:'10000001',transactionId:'10000002',signedDate:now,expiresDate:now+3600000};
@@ -66,4 +66,27 @@ test('invalid Apple signatures return an HTTP 400 rather than a verification enu
     assert.equal(response.headers['cache-control'],'no-store');
     assert.deepEqual(JSON.parse(response.body),{error:'purchase_verification_failed'});
   }
+});
+
+test('every support amount activates and renews with the same verified Elite entitlement',async()=>{
+  for(const productId of ELITE_PRODUCTS) {
+    const current={...transaction,productId};
+    const renew={...renewal,productId};
+    const f=fixture({current,renew});
+    await f.handlers.activate({signedTransaction:hint},'a'.repeat(64));
+    assert.equal(f.saved[0][0].productId,productId);
+    assert.equal(f.saved[0][0].expiresAt,transaction.expiresDate);
+    await f.handlers.notification({signedPayload:'notification'},'Sandbox');
+    assert.equal(f.saved[1][0].productId,productId);
+    assert.equal(subscriptionState(current,renew,4).expiresAt,renewal.gracePeriodExpiresDate);
+    assert.equal(subscriptionState({...current,revocationDate:now},renew,1).status,5);
+  }
+});
+test('unconfigured support amounts and mismatched renewal products cannot grant access',async()=>{
+  for(const productId of [ELITE_PRODUCT+'.support1',ELITE_PRODUCT+'.support51',ELITE_PRODUCT+'.support500',ELITE_PRODUCT+'.support50.fake']) {
+    const f=fixture({proof:{...transaction,productId}});
+    await assert.rejects(f.handlers.activate({signedTransaction:hint},'a'.repeat(64)));
+    assert.equal(f.saved.length,0);
+  }
+  assert.throws(()=>subscriptionState(transaction,{...renewal,productId:ELITE_PRODUCT+'.support50'},1),/invalid_renewal/);
 });

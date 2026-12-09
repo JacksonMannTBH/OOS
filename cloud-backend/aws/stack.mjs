@@ -4,6 +4,8 @@ const attr = (name,key) => ({'Fn::GetAtt':[name,key]});
 const sub = value => ({'Fn::Sub':value});
 const parameters=Object.fromEntries(['ApiId','ArtifactBucket','ArtifactKey','DbHost','AdminSecretArn','AdminUser','ApiRole','SchemaRole','SecurityGroups','PrivateSubnets','FirebaseProject','NativeAppIds'].map(n=>[n,{Type:['SecurityGroups','PrivateSubnets'].includes(n)?'CommaDelimitedList':'String'}]));
 parameters.AppleIapSecretArn={Type:'String',Default:''};
+parameters.EliteTestingInvitationHash={Type:'String',Default:''};
+parameters.EliteTestingExpires={Type:'String',Default:''};
 function fn(handler,admin=false) {
   const variables={DB_HOST:ref('DbHost'),DB_USER:admin?ref('AdminUser'):'oos_api'};
   if(admin) variables.ADMIN_SECRET=ref('AdminSecretArn');
@@ -13,6 +15,8 @@ function fn(handler,admin=false) {
 }
 const resources={Features:fn('features.http'),Schema:fn('schema.migrate',true),Clean:fn('features.cleanup')};
 resources.Features.Properties.Environment.Variables.APPLE_IAP_SECRET=ref('AppleIapSecretArn');
+resources.Features.Properties.Environment.Variables.ELITE_TESTING_INVITATION_SHA256=ref('EliteTestingInvitationHash');
+resources.Features.Properties.Environment.Variables.ELITE_TESTING_EXPIRES=ref('EliteTestingExpires');
 resources.Integration={Type:'AWS::ApiGatewayV2::Integration',Properties:{ApiId:ref('ApiId'),IntegrationType:'AWS_PROXY',IntegrationUri:attr('Features','Arn'),PayloadFormatVersion:'2.0'}};
 for(const [key,path] of Object.entries({Nationwide:'GET /api/map-aircraft',Police:'ANY /api/police',Riders:'ANY /api/rider-service/{proxy+}'})) resources[key]={
   Type:'AWS::ApiGatewayV2::Route',Properties:{ApiId:ref('ApiId'),RouteKey:path,Target:sub('integrations/${Integration}')}};

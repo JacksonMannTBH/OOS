@@ -5,6 +5,7 @@ import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-sec
 import { database } from './db.mjs';
 
 export const ELITE_PRODUCT = 'live.outofsight.elite.monthly';
+export const ELITE_PRODUCTS = new Set([ELITE_PRODUCT, ...[15,20,25,30,35,40,45,50].map(amount => `${ELITE_PRODUCT}.support${amount}`)]);
 const bundleId = 'live.outofsight.app', appAppleId = 6821150916;
 const secretClient = new SecretsManagerClient({});
 const verifiers = new Map(), clients = new Map();
@@ -30,7 +31,7 @@ async function api(environment) {
   return clients.get(environment);
 }
 function transaction(t, environment) {
-  if (t.environment !== environment || t.bundleId !== bundleId || t.productId !== ELITE_PRODUCT ||
+  if (t.environment !== environment || t.bundleId !== bundleId || !ELITE_PRODUCTS.has(t.productId) ||
       t.type !== 'Auto-Renewable Subscription' || !/^\d+$/.test(t.originalTransactionId ?? '') ||
       !/^\d+$/.test(t.transactionId ?? '') || !Number.isFinite(t.signedDate)) throw problem('invalid_purchase');
   return t;
@@ -38,7 +39,7 @@ function transaction(t, environment) {
 export function subscriptionState(t, renewal, status, signedAt = t.signedDate) {
   transaction(t,t.environment);
   if (![1,2,3,4,5].includes(status) || !Number.isFinite(signedAt)) throw problem('invalid_subscription_status');
-  if (renewal && (renewal.environment !== t.environment || renewal.originalTransactionId !== t.originalTransactionId || renewal.productId !== ELITE_PRODUCT)) throw problem('invalid_renewal');
+  if (renewal && (renewal.environment !== t.environment || renewal.originalTransactionId !== t.originalTransactionId || renewal.productId !== t.productId)) throw problem('invalid_renewal');
   // A refunded transaction never grants access, even if an older status says active.
   if (t.revocationDate || t.isUpgraded) status = 5;
   const expiry = status === 4 ? renewal?.gracePeriodExpiresDate : status === 1 ? t.expiresDate : null;
@@ -86,7 +87,7 @@ export function createAppleHandlers(deps = {}) {
       if (message.notificationType === 'TEST') return {ok:true};
       if (!message.data?.signedTransactionInfo) return {ok:true};
       const t = await v.verifyAndDecodeTransaction(message.data.signedTransactionInfo);
-      if (t.productId !== ELITE_PRODUCT) return {ok:true};
+      if (!ELITE_PRODUCTS.has(t.productId)) return {ok:true};
       transaction(t,environment);
       const renewal = message.data.signedRenewalInfo ? await v.verifyAndDecodeRenewalInfo(message.data.signedRenewalInfo) : null;
       await save(subscriptionState(t,renewal,message.data.status,message.signedDate));

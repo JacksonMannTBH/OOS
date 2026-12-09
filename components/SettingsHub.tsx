@@ -23,6 +23,7 @@ const SETTINGS_GROUPS: { label: string; links: SettingsLink[] }[] = [
     { href: "/aircraft", title: "Tracked aircraft", icon: "aircraft", accent: "rgb(var(--ss-ui-f6c431, 246, 196, 49))" },
   ] },
   { label: "Information and support", links: [
+    { href: "/home?intro=1", title: "App introduction", icon: "help", accent: "rgb(var(--ss-ui-f6c431, 246, 196, 49))" },
     { href: "/help", title: "Help & support", icon: "help", accent: "rgb(var(--ss-ui-f6c431, 246, 196, 49))" },
     { href: "/about", title: "About", icon: "about", accent: "rgb(var(--ss-ui-f6c431, 246, 196, 49))" },
     { href: "/legal", title: "Legal & privacy", icon: "legal", accent: "rgb(var(--ss-ui-f6c431, 246, 196, 49))" },

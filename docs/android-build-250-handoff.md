@@ -1,11 +1,15 @@
-# Android handoff — OOS features through build 250
+# Android handoff — OOS features through phone build 260
 
-Prepared December 7, 2026. Branch: **`codex/android-build-250-handoff`**.
-Base: `android/build-145` at `8c400d1` (the previous build-234 handoff).
-This branch contains the current shared app, iPhone implementation references,
-AWS feature-service source, tests and assets through **OOS 1.0.5 (250)**.
-That iPhone build is installed and launches; the matching TestFlight build was
-uploaded and submitted for beta review with all 11 previous testers assigned.
+Updated December 8, 2026. Continue using **`codex/android-build-250-handoff`**.
+The filename and branch are retained so existing Android checkouts can pull the
+update. Base: the build-250 handoff at `6fe78e6`.
+
+Latest phone reference: **OOS 1.0.5 (260)**, installed and launched on the owner's
+iPhone. Latest distributed TestFlight reference: **259**, available to the
+existing group and all 11 individual testers. Builds 258 onward use explicit
+free Elite testing with Apple purchases disconnected. Build 260 includes the
+shared-speed fix and brighter off-state Elite switches; it was **not uploaded
+to TestFlight**. Phone-to-phone confirmation of the speed fix remains pending.
 
 This is an implementation handoff, **not a release-ready Android build**.
 No Android native features, Play products, Android version numbers or live
@@ -13,6 +17,55 @@ backend settings were changed in preparing it. No APK/AAB was signed or uploaded
 The previous [build-234 handoff](android-build-192-handoff.md) remains useful
 for gauges, fonts, calibration and pig sightings, but its membership exclusions
 and backend guidance are superseded by this document.
+
+## Changes since build 250
+
+- **Live shared speed:** the iPhone sender no longer requires GPS speed accuracy
+  <= 3 m/s to publish otherwise valid current speed. That stricter cutoff stays
+  in recorded peak-speed filtering. `SharedLocationPolicy.sharedSpeed` rejects
+  negative/non-finite speed or accuracy and values above 150 m/s. Keep Android's
+  native validity checks, explicit speed opt-in and persistent privacy hold;
+  do not copy the iPhone numeric accuracy cutoff into Android live sharing.
+  `speedMps: 0` must display **0 MPH**; an omitted speed removes the previous
+  value immediately. The receiver still converts m/s to MPH. Swift and WebKit
+  regressions cover these cases; no backend contract change is required.
+- **Off-state toggles:** Elite sharing switches use a brighter neutral gray track,
+  light border and white knob when off. On uses the selected accent; genuinely
+  disabled controls retain reduced opacity. This is shared CSS.
+- **Elite testing:** `OOS_ELITE_TESTING` is an explicit iPhone-only tester build.
+  Activate Elite Testing redeems an expiring invitation through authenticated
+  AWS `POST /rider-service/testing-membership`; it enables real rider profiles
+  and sharing. The private invitation is supplied via an ignored local xcconfig,
+  never Git. Campaign deadline: March 8, 2027. Standard paid builds retain their
+  store verification. The JS `storeDisconnected` flag alone cannot grant access.
+  Android still needs its native identity/App Check/entitlement bridges; this
+  handoff does not enable free testing or Google billing on Android.
+- **Elite Settings availability:** explicit membership-enabled builds include the
+  menu and route even when membership preview is false. The native release check
+  rejects an Elite bundle missing the route. Save a username before visibility;
+  enable visibility before speed sharing.
+- **Purchase panel:** store-connected mode offers a monthly support-price slider
+  using only available verified products, with no silent price substitution.
+  Purchase remains tappable when cached product lookup is empty, and explicit
+  action errors allow retry. Quiet background lookup does not add retry/error
+  controls. Disconnected testing replaces pricing/renewal/restore UI with free
+  activation. The Apple product-availability failure remains unresolved; do not
+  describe the testing bypass as a working production purchase flow.
+- **Other shared updates:** first-run Home introduction, compact Recent Rides
+  control, existing Start Ride shine, optional AI label on share images, share
+  generation feedback, route endpoint sizing and membership banner shimmer.
+  The later request to extend Start Ride shimmer was cancelled; no additional
+  color-mode shimmer change was made. Introduction persistence/behavior is in
+  `docs/app-introduction.md`.
+- **Takeoff notification copy:** shared copy and AWS patch reference restore
+  Plane Above / Heli Above with the tail in the body. Keep existing delivery,
+  exclusion and expiry behavior; see `docs/aws-notifications.md`.
+
+The source includes AWS testing activation and support-price migration 4 as
+references. Publishing this branch deploys neither. Future AWS stack updates
+must preserve the live tester invitation hash/deadline and directly patched
+artifacts. **ADSB.fi remains the selected aircraft supplier**; preserve the live
+schedule and legacy resource names, including names containing `adsblol`.
 
 ## Start on the Android machine
 
@@ -38,7 +91,7 @@ Use **`mobile/android`** (Capacitor), not the older root `android/` TWA project.
 Retain the Android machine's `google-services.json`, SDK configuration and Play
 upload key. Checked-in Android versioning remains `versionCode 7` /
 `versionName 1.1.5`; choose the next code using Play Console's actual highest
-uploaded code. iPhone build 250 does not determine the Android version code.
+uploaded code. iPhone build 260 does not determine the Android version code.
 
 The commands above validate the current **baseline**, not Elite parity. Normal
 `build:web`/`sync` still strip membership screens and native billing, while the
@@ -204,6 +257,25 @@ updates and admin-granted Elite; the newer AWS migrations and this contract
 supersede those behaviors. Do not reapply historical migrations to live data.
 
 ## Validation and Android release checklist
+
+### Current build-260 handoff
+
+Checked the updated branch in the isolated handoff worktree: **284 shared tests**,
+**10 rider API/feed tests**, **18 AWS reference tests** (Apple subscriptions,
+tester activation and notification copy), mobile TypeScript, Android web build
+and Capacitor Android sync passed. All **216 generated web files** match
+their packaged Android copies. The AWS feature-service reference bundle builds;
+its existing CommonJS `import.meta` fallback warning remains, with Lambda's
+`LAMBDA_TASK_ROOT` supplying the deployed path. No backend was deployed.
+
+Normal Android flags remain membership/preview/test-rider/store-disconnected
+**false** and the existing legacy transport remains; the release blockers below
+still apply. The speed policy and WebKit speed-card regressions passed during
+the phone fix. No native Android Gradle build, Android device testing or Play
+upload was performed. Private receipts: `.local/android-handoff-260/`. Generated
+worktree-specific Gradle paths and private tester/signing credentials are excluded.
+
+### Previous build-250 validation (historical)
 
 Handoff validation uses an isolated checkout of this branch with the existing
 installed dependency trees. All **276 shared tests**, **10 rider API tests**,

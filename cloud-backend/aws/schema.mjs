@@ -19,6 +19,10 @@ export async function migrate(event = {}) {
       await client.query(readFileSync(process.env.LAMBDA_TASK_ROOT+'/migrations/003-elite-subscriptions.sql','utf8'));
       await client.query('insert into public.oos_feature_migrations values (3)');
     }
+    if (!(await client.query('select 1 from public.oos_feature_migrations where version=4')).rowCount) {
+      await client.query(readFileSync(process.env.LAMBDA_TASK_ROOT+'/migrations/004-elite-support-prices.sql','utf8'));
+      await client.query('insert into public.oos_feature_migrations values (4)');
+    }
     if (event.profiles) {
       if (!Array.isArray(event.profiles) || event.profiles.length>1000) throw Error('Invalid import batch');
       for (const p of event.profiles) {
@@ -32,14 +36,14 @@ export async function migrate(event = {}) {
       await client.query(readFileSync(process.env.LAMBDA_TASK_ROOT+'/rider-trip-stats.test.sql','utf8'));
       await client.query(readFileSync(process.env.LAMBDA_TASK_ROOT+'/apple-subscriptions.test.sql','utf8'));
       await client.query('rollback');
-      return {version:3, verified:true, rolledBack:true};
+      return {version:4, verified:true, rolledBack:true};
     }
     const {rows}=await client.query(`select (select count(*)::int from public.oos_rider_profiles) as profiles,
        jsonb_array_length(public.oos_police_read('WA')) as reports,
        jsonb_array_length(public.oos_rider_read('{"west":-123,"south":46,"east":-121,"north":48}') -> 'riders') as riders,
        (select count(*)::int from map_revisions) as state_maps`);
     await client.query('commit');
-    return {version:3,...rows[0]};
+    return {version:4,...rows[0]};
   } catch (error) { await client.query('rollback'); throw error; }
   finally { client.release(); }
 }

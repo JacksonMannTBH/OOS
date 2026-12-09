@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
+import { useAppIntroComplete } from "@/lib/hooks/useAppIntroComplete";
 import { SS_TOKENS } from "@/lib/tokens";
 import {
   AIRCRAFT_ALERT_PREFERENCE_SYNC_EVENT,
@@ -17,6 +18,7 @@ const COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 type Phase = "checking" | "show" | "hidden";
 
 export function AlertsOptInCard() {
+  const introComplete = useAppIntroComplete();
   const [phase, setPhase] = useState<Phase>("checking");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +27,7 @@ export function AlertsOptInCard() {
   const descriptionId = useId();
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !introComplete) return;
     setMounted(true);
     let dismissed = 0;
     try { dismissed = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0); }
@@ -44,7 +46,7 @@ export function AlertsOptInCard() {
     };
     window.addEventListener(AIRCRAFT_ALERT_PREFERENCE_SYNC_EVENT, onStatus);
     return () => { cancelled = true; window.removeEventListener(AIRCRAFT_ALERT_PREFERENCE_SYNC_EVENT, onStatus); };
-  }, []);
+  }, [introComplete]);
 
   const onDismiss = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -69,7 +71,7 @@ export function AlertsOptInCard() {
     }
   }, []);
 
-  if (!mounted || phase === "checking" || phase === "hidden") return null;
+  if (!introComplete || !mounted || phase === "checking" || phase === "hidden") return null;
 
   return createPortal(
     <div

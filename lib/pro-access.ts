@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { ELITE_BASE_PRODUCT, ELITE_PREVIEW_PRICES, type ElitePrice } from "./elite-pricing";
 import { hasMembershipFeature, isEliteFeature, type MembershipFeature } from "./membership-features";
 
 export type ProFeature = MembershipFeature;
@@ -8,9 +9,12 @@ export type ProStatus = {
   pro: boolean;
   elite: boolean;
   development: boolean;
+  storeDisconnected?: boolean;
   testingPlan: "free" | "elite" | "store";
   productAvailable: boolean;
+  productError?: string | null;
   displayPrice: string | null;
+  products?: ElitePrice[];
   trialEligible?: boolean;
   expiresAt: number | null;
 };
@@ -28,7 +32,7 @@ let status = initial;
 const listeners = new Set<() => void>();
 const billing = registerPlugin<{
   status(): Promise<ProStatus>;
-  purchase(): Promise<ProStatus & { outcome?: "cancelled" | "pending" }>;
+  purchase(options: { productId: string }): Promise<ProStatus & { outcome?: "cancelled" | "pending" }>;
   restore(): Promise<ProStatus>;
   manage(): Promise<void>;
   setTestingPlan(options: { plan: "free" | "elite" | "store" }): Promise<ProStatus>;
@@ -70,15 +74,20 @@ export async function requirePro(feature: ProFeature): Promise<boolean> {
 export async function assertPro(feature: ProFeature) {
   if (!await requirePro(feature)) throw new Error("OOS Elite is required for this feature.");
 }
-export async function purchasePro() {
-  const result = await billing.purchase();
+export async function purchasePro(productId = ELITE_BASE_PRODUCT) {
+  if (!ELITE_PREVIEW_PRICES.some(product => product.productId === productId)) {
+    throw new Error("This monthly amount is unavailable.");
+  }
+  // Cached pricing must not block an explicit purchase attempt. The native bridge
+  // reloads StoreKit products and requires this exact product before checkout.
+  const result = await billing.purchase({ productId });
   publish(result);
   return result.outcome;
 }
 export async function restorePro() { return publish(await billing.restore()); }
 export async function managePro() { await billing.manage(); await refreshPro(); }
 export async function setProTestingPlan(plan: "free" | "elite" | "store") {
-  // A JS preference cannot grant access: the native plugin enforces Debug-only overrides.
+  // A JS preference cannot grant access: native code permits only Debug or explicitly built tester apps.
   const result = await billing.setTestingPlan({ plan });
   return publish(result);
 }

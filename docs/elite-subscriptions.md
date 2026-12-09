@@ -1,5 +1,155 @@
 # Elite subscriptions
 
+## December 8, 2026 — builds 258–259 store-disconnected testing
+
+At the owner's request, the explicit `OOS_ELITE_TESTING` build bypasses StoreKit product loading, transaction observation, purchase, restore and subscription management. The membership screen offers **Activate Elite Testing** and **Switch to Free**, with no pricing or renewal language. The selected mode persists independently of Debug preferences. Standard `OOS_ELITE` builds continue to use verified Apple purchases.
+
+Activation creates/loads the installation's profile, then redeems the tester build's invitation through the existing AWS rider service. The service verifies App Check, the installation bearer capability, an expiring invitation hash, and the campaign deadline. It updates only that installation's Elite expiry, preserving any longer existing entitlement and all profile/privacy settings. New profiles remain hidden with speed sharing off. Switching locally to Free stops native sharing; the server grant remains available for reactivation. Test access expires March 8, 2027, matching the build's approximately 90-day testing window. No purchase or charge is created.
+
+The live Features Lambda was patched from its downloaded bundle: one authenticated route plus the new activation module. No schema, aircraft ingestion, cleanup schedule, or other Lambda was deployed. Artifact: `iphone-services/elite-testing-258/services.zip`; code SHA-256 `FaIRQyl1ChNtjxcfd3NUFCEqMDSTNZJvEXH/YtG41Ws=`. Future infrastructure updates must preserve the test invitation hash and deadline while this campaign is active; optional parameters are in `cloud-backend/aws/stack.mjs`.
+
+Validation: three backend activation tests, six membership tests, mobile TypeScript, WebKit purchase/testing flows, native Release archive and distribution signature checks passed. The live endpoint rejects requests without App Check. Build 258 was installed/launched on the owner’s iPhone and uploaded successfully. The owner confirmed “Elite testing is active,” verifying the live activation path. The owner then reported that Elite Settings was absent: the menu and router incorrectly depended solely on the preview flag. Build 259 corrects membership-screen availability for explicit Elite builds, and the distribution check now rejects Elite bundles missing the Elite route. WebKit checks the actual Settings menu with preview disabled and membership enabled. Build 259 was installed and launched successfully over 258; the owner then accessed Elite Settings and clarified that the toggles were dark, rather than reporting a continuing edit failure. Off switches are dark, checked switches gold, and disabled switches use reduced opacity. Visibility requires a saved username, and speed sharing requires visibility. Receipts are in `.local/elite-testing-258/` and `.local/elite-testing-259/`. This is an explicit testing build and must not be submitted as the paid production app.
+
+Build 259 is now **Testing** in App Store Connect, assigned to the existing **Owner Phone Testing** group and all **11 existing individual testers**. What to Test notes are saved and automatic tester notification is enabled. Build 258 remains unassigned.
+
+## December 8, 2026 — live product-availability audit
+
+Verified in the live Apple UI: Elite availability is United States only, the current US price is $9.99, duration is one month, English (U.S.) localization is present, and product ID is `live.outofsight.elite.monthly`. Paid Apps Agreement, banking, and W-9 are Active. Apple Developer identifier `MQX8CLS6DC` is the explicit `live.outofsight.app` under team `C6S63TAR8C`, with In-App Purchase checked/enabled. The exported distribution profile matches that explicit app ID and is unexpired. The connected phone reports version 1.0.5 (257).
+
+No configuration change was made. The app's error occurs in the product lookup before backend profile or subscription verification. Its empty-result error combines two cases: StoreKit returned no products, or all returned products failed the exact ID/auto-renewable/one-month filter. Build 257 does not expose the raw response or current storefront, so the error alone cannot establish account region or propagation as the cause. Direct debugger inspection was denied by the installed build. After the owner authorized Console and reproduced the failure, StoreKit logs at 13:29:05 PST confirmed the TestFlight client `live.outofsight.app` requested the correct base product from `https://amp-api.sandbox.apple.com/v1/catalog/us/in-app-purchasables`, then logged `Ignoring empty product response`. The request therefore used the US sandbox catalog. This establishes a product-lookup failure before checkout; the inspected logs do not establish why Apple returned an empty response or prove a propagation/account restriction. No source change or additional upload was made during this audit. Investigation receipts: `.local/elite-availability-investigation/`.
+
+## December 8, 2026 — build 257 TestFlight purchase gate fix
+
+Uploaded **1.0.5 (257)** to TestFlight with the membership purchase action always visible for nonmembers. When cached pricing is missing it says **Subscribe to Elite**; tapping passes the selected product ID directly to the native purchase method. The JavaScript ready/product-availability conditions no longer disable or hide the action, and the client no longer rejects a purchase merely because that product is absent from cached pricing. Only an in-progress action temporarily disables the button.
+
+The native bridge still fetches current StoreKit products, requires the exact allowed monthly subscription, presents Apple checkout, and verifies the entitlement. Background lookup failures remain quiet; an explicitly requested purchase reports its error and restores the enabled button. There is no entitlement bypass or substitute-price purchase.
+
+Mobile TypeScript, nine focused membership tests, and the WebKit paywall regression checks passed. The WebKit checks now verify that unready and unavailable pricing still reaches the native purchase method, failed attempts can be retried, and a disappearing selected amount is never replaced by another product. Distribution receipts: `.local/elite-testflight-257/`. Apple accepted and processed the upload. App Store Connect shows **Testing** for build 257, assigned to the existing **Owner Phone Testing** group (one tester), with test notes saved and automatic notification enabled. All 11 existing individual testers are now assigned as well. The owner reported the native product-unavailable message after tapping purchase: no returned product survived the ID, auto-renewable type, and one-month period filters. That message is app-authored and does not prove the account/storefront is the cause. A successful sandbox purchase remains unverified.
+
+## December 8, 2026 — quiet App Store availability
+
+Installed **1.0.5 (257)** on the owner’s iPhone; installed version and launch verified.
+
+Removed the automatic “Retry App Store” button, “Prices unavailable” placeholder, and product-lookup error message from the membership screen. Benefits and support links remain visible while StoreKit is unavailable. The slider and purchase action appear only when the selected Apple price is available; existing background refresh restores them without a retry step. Errors from an explicitly requested purchase or restore still report that action’s outcome.
+
+WebKit checks cover unavailable and unready prices, connection failure, background recovery, pending/cancelled/successful purchase, and exact selected-product purchase protection. Mobile TypeScript passes. This display change does not resolve Apple account configuration or publish additional subscription prices.
+
+## December 8, 2026 — phone build 254
+
+Installed and launched **OOS 1.0.5 (254)** on the owner's iPhone; version verified.
+The Settings membership banner now has a subtle six-second shimmer cycle behind
+its text. The effect cannot intercept taps and is disabled with Reduce Motion.
+Banner rendering, click-through and reduced-motion checks passed in WebKit.
+Interface/native builds, signing, AWS-only checks and all 219 packaged-file
+comparisons passed. No backend deployment or TestFlight upload.
+Private receipts: `.local/phone-update-254/`.
+
+## December 8, 2026 — phone build 253
+
+Installed and launched **OOS 1.0.5 (253)** on the owner's iPhone; installed
+version verified. Elite uses simple gold bullet points in the membership dialog
+and Settings promotion, retaining the original feature wording. WebKit membership
+checks, interface and native Release builds, signing, AWS-only configuration and
+all 219 packaged-file comparisons passed. No TestFlight upload or backend changes.
+Private receipts: `.local/phone-update-253/`.
+
+## December 8, 2026 — phone build 252
+
+Installed **OOS 1.0.5 (252)** over the previous app and verified the installed
+version and successful launch on the owner's iPhone 15. The ride-image checkbox
+now says **AI** beside **Top speed**. The exported image retains the full
+**AI Generated** text in a small gold-outlined badge below the statistics.
+The option remains off whenever the share dialog opens.
+
+WebKit checks passed at 390px and 320px widths, including checkbox placement,
+PNG regeneration, hiding Top speed, and resetting the AI option on reopening.
+Exported PNGs were visually inspected. Mobile TypeScript, the interface and
+native Release builds, signing, app/widget version matching, AWS-only backend
+checks and comparison of all 219 packaged interface files passed. No TestFlight
+upload or backend deployment. Private receipts: `.local/phone-update-252/`.
+
+## December 8, 2026 — phone build 251
+
+Installed **OOS 1.0.5 (251)** over the existing app on the owner's iPhone 15 and
+verified the installed version. Includes the compact Recent Rides route icon,
+wider Start Ride button with reduced-motion-aware shine, smaller route start/finish
+markers, optional AI Generated image tag (off on each opening), image-generation
+spinner, Elite price selection support and App Store retry UI.
+
+Release compilation, signing verification, app/widget version matching, AWS-only
+backend checks and byte comparison of all 219 packaged interface files passed.
+The initial launch attempt was blocked by iOS because the phone was locked;
+launch verification awaits unlock. No TestFlight upload or backend deployment.
+Private installation/build/launch receipts: `.local/phone-update-251/`.
+
+## December 8, 2026 — choose-your-price source update
+
+The Elite paywall now has a monthly amount slider. Development preview offers
+$9.99 (default), $15, $20, $25, $30, $35, $40, $45 and $50. Every amount grants
+the same Elite features. Live prices and currency formatting come from StoreKit;
+only returned, monthly auto-renewable products are offered. An older native build
+can still offer its original $9.99 product. No unavailable amount is silently
+replaced with the base product at checkout. Moving the slider alone never buys.
+
+The existing product remains `live.outofsight.elite.monthly`. Additional IDs are
+`live.outofsight.elite.monthly.support15`, `.support20`, `.support25`, `.support30`,
+`.support35`, `.support40`, `.support45` and `.support50` (each suffix uses the same
+full prefix). Configure these as one-month subscriptions in the existing OOS Elite
+group, at the **same subscription level** with identical benefits, using the
+corresponding US prices. Verify the exact price points in App Store Connect before
+publishing. Existing members use Manage Subscription to change their amount;
+Apple controls the effective date and confirmation.
+
+The native/client changes are installed on the owner's phone in **1.0.5 (252)**.
+The additional App Store products have not been created, and backend migration
+004 and verifier changes have not been deployed. No TestFlight upload was made
+for build 251. The live slider only offers products returned by Apple, so higher
+amounts still require the backend and App Store rollout below.
+The previously observed Paid Apps Agreement blocker noted below must also be
+rechecked before sandbox validation.
+
+Rollout order: apply/verify migration 004, deploy the updated Apple verifier,
+configure the additional products at the same level in the existing group, then
+release the updated native app. Test a sandbox purchase, amount change, renewal,
+refund and restore before public availability. The verifier and database both
+allow only the nine exact product IDs; the native bridge keeps signed proofs out
+of JavaScript. Aircraft ingestion and schedules are unaffected.
+
+Validation: 278 app tests and 10 Apple verifier tests pass. The native iOS simulator
+build, mobile TypeScript, backend packaging, and WebKit paywall checks pass, including slider endpoints,
+selected product forwarding, retry/cancellation/pending behavior, and refusing to
+buy a substitute when the selected price disappears. The SQL verification script
+covers the new product constraint but has not been run against a database here.
+The repository-wide TypeScript check remains blocked by an unrelated optional
+coordinate error in `play-store-assets/concepts/ride-summary-v2/simulation/summary.tsx:33`.
+
+Apple references: [subscription groups and levels](https://developer.apple.com/app-store/subscriptions/),
+[subscription price configuration](https://developer.apple.com/help/app-store-connect/manage-subscriptions/manage-pricing-for-auto-renewable-subscriptions/).
+
+## December 8, 2026 activation investigation
+
+Build 250 now shows **Testing** in App Store Connect. The owner reports that
+the monthly membership button is dim and does nothing. Build 250 disables that
+button when membership status is not ready or StoreKit returns no product;
+product lookup errors were discarded without an explanation.
+
+Live App Store Connect inspection confirmed that the Elite product identifier
+and English localization match the app, pricing is configured, and availability
+remains limited to one territory. The QWIKWRK LLC **Paid Apps Agreement is New**,
+with **View and Agree to Terms**, while the Free Apps Agreement is Active.
+This is an Apple-documented blocker for sandbox product availability. The owner
+must review/accept the agreement and complete any required tax/banking setup;
+verify Active status before retrying the TestFlight purchase. No agreement was
+accepted and no subscription configuration was changed in this investigation.
+
+Source now preserves the StoreKit product error and offers **Retry App Store**
+instead of silently disabling activation. Retry only reloads product information;
+the user then explicitly taps the price to purchase. This source change is not
+included in build 250 and has not been uploaded to TestFlight. The real sandbox
+purchase/activation remains unverified pending the account setup above.
+
+Apple reference: [TN3186: sandbox purchase availability](https://developer.apple.com/documentation/technotes/tn3186-troubleshooting-in-app-purchases-availability-in-the-sandbox).
+
 ## December 7, 2026 TestFlight update — build 250
 
 OOS **1.0.5 (250)** was uploaded, processed successfully and submitted to Beta

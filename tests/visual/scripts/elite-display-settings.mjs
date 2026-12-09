@@ -19,7 +19,7 @@ await build({ bundle: true, outfile: path.join(out, "test.js"), platform: "brows
       const {registerPlugin}=await import('@capacitor/core');
       const parameters=new URLSearchParams(location.search);
       const fixture=window.eliteSettings={elite:parameters.get('elite')==='1',statusReady:parameters.get('wait')!=='1',configurations:[],nationwideRequests:0};
-      for(const [key,value] of Object.entries({oos_color_mode:'green',oos_distance_palette:'ocean',oos_nationwide_map_enabled:'1'})) localStorage.setItem(key,value);
+      for(const [key,value] of Object.entries({oos_app_intro_seen_v1:parameters.get('intro')==='1'?'0':'1',oos_color_mode:'green',oos_distance_palette:'ocean',oos_nationwide_map_enabled:'1'})) localStorage.setItem(key,value);
       registerPlugin('Preferences',{ios:{get:async({key})=>({value:localStorage.getItem(key)}),set:async({key,value})=>localStorage.setItem(key,value),remove:async({key})=>localStorage.removeItem(key)}});
       registerPlugin('OOSPro',{ios:{status:async()=>{
         if(!fixture.statusReady)await new Promise(resolve=>fixture.releaseStatus=()=>{fixture.statusReady=true;resolve();});
@@ -31,6 +31,9 @@ await build({ bundle: true, outfile: path.join(out, "test.js"), platform: "brows
       const {refreshPro,proSnapshot}=await import('./lib/pro-access');
       fixture.status=proSnapshot;
       fixture.changePlan=async elite=>{fixture.elite=elite;await refreshPro();};
+      const intro=await import('./lib/app-intro');
+      fixture.finishIntro=async()=>{intro.setAppIntroActive(true);await intro.markAppIntroSeen();};
+      fixture.closeIntro=()=>intro.setAppIntroActive(false);
       const {createRoot}=await import('react-dom/client');
       const {ProProvider}=await import('./components/ProAccess');
       const {ThemeController}=await import('./components/ThemeController');
@@ -137,6 +140,18 @@ try {
   await waiting.evaluate(()=>window.eliteSettings.releaseStatus());
   await waiting.getByRole('dialog',{name:'Out Of Sight Membership'}).waitFor();
   await waiting.close();
+  const introduction=await browser.newPage();
+  await introduction.goto(`http://127.0.0.1:${server.address().port}/?intro=1`);
+  await introduction.locator('.ss-elite-badge').first().waitFor();
+  await introduction.waitForTimeout(200);
+  assert.equal(await introduction.getByRole('dialog').count(),0,'First-use introduction precedes membership promotion');
+  await introduction.evaluate(()=>window.eliteSettings.finishIntro());
+  await introduction.waitForTimeout(200);
+  assert.equal(await introduction.getByRole('dialog').count(),0,'Promotion waits until the introduction closes');
+  await introduction.evaluate(()=>window.eliteSettings.closeIntro());
+  await introduction.getByRole('dialog',{name:'Out Of Sight Membership'}).waitFor();
+  await introduction.close();
+  console.log('PASS introduction defers membership promotion until dismissal');
   console.log('PASS Elite display settings: locked controls/paywalls, saved-preference protection, Elite editing, expiry, nationwide polling cleanup, native color synchronization and restored choices');
   console.log('PASS Elite welcome: first presentation, Not now, no refresh/relaunch repeat, existing-member suppression and delayed membership status');
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));await rm(out,{recursive:true,force:true});}

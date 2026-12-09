@@ -197,7 +197,10 @@ final class RiderSharingSession {
         sequence += 1; uploading = true; lastUpload = Date()
         var body: [String: Any] = ["session": id, "sequence": sequence, "lat": fix.coordinate.latitude,
             "lon": fix.coordinate.longitude, "accuracy": fix.horizontalAccuracy, "capturedAt": fix.timestamp.timeIntervalSince1970 * 1000]
-        if !speedHeld, profile?["shareSpeed"] as? Bool == true, fix.speed >= 0, fix.speed <= 150, fix.speedAccuracy >= 0, fix.speedAccuracy <= 3 { body["speedMps"] = fix.speed }
+        if !speedHeld, profile?["shareSpeed"] as? Bool == true,
+           let speed = SharedLocationPolicy.sharedSpeed(speed: fix.speed, accuracy: fix.speedAccuracy) {
+            body["speedMps"] = speed
+        }
         if fix.course >= 0, fix.course < 360 { body["heading"] = fix.course }
         if let distance = latestDistanceMeters { body["distanceMeters"] = distance }
         if let duration = latestDurationSeconds { body["durationSeconds"] = duration }

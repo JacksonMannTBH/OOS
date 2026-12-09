@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ELITE_BASE_PRODUCT, elitePrices } from "@/lib/elite-pricing";
 import { usePro } from "@/lib/hooks/usePro";
+import { useAppIntroComplete } from "@/lib/hooks/useAppIntroComplete";
 import { hasMembershipFeature } from "@/lib/membership-features";
 import { hasSeenEliteWelcome, markEliteWelcomeSeen } from "@/lib/elite-welcome";
-import { PRO_REQUESTED, proTrialAvailable, openPro, refreshPro, purchasePro, restorePro, managePro, setProTestingPlan, type ProFeature } from "@/lib/pro-access";
+import { PRO_REQUESTED, openPro, refreshPro, purchasePro, restorePro, managePro, setProTestingPlan, type ProFeature } from "@/lib/pro-access";
 import { RideDialog } from "./RideDialog";
 
 export function EliteBadge() {
@@ -15,6 +17,7 @@ export function EliteBadge() {
 
 export function ProProvider({ children }: { children: ReactNode }) {
   const plan = usePro();
+  const introComplete = useAppIntroComplete();
   const [paywall, setPaywall] = useState<{ feature?: ProFeature; welcome?: boolean } | null>(null);
   useEffect(() => {
     if (!plan.enabled) return;
@@ -28,7 +31,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener(PRO_REQUESTED, show); window.removeEventListener("online", update); document.removeEventListener("visibilitychange", update); clearInterval(timer); };
   }, [plan.enabled]);
   useEffect(() => {
-    if (!plan.enabled || !plan.ready || plan.elite) return;
+    if (!introComplete || !plan.enabled || !plan.ready || plan.elite) return;
     let disposed = false;
     const welcome = async () => {
       try {
@@ -42,7 +45,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", visible);
     visible();
     return () => { disposed = true; document.removeEventListener("visibilitychange", visible); };
-  }, [plan.enabled, plan.ready, plan.elite]);
+  }, [introComplete, plan.enabled, plan.ready, plan.elite]);
   useEffect(() => {
     // Count any actual presentation; existing members should not be promoted
     // later just because their subscription expires. Never grant membership here.
@@ -58,9 +61,11 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
 export function ProDetails({ onClose }: { onClose?: () => void }) {
   const plan = usePro();
-  const trial = false; // Elite launches at $9.99/month with no introductory trial.
-  const price = plan.development ? "$9.99" : plan.displayPrice ?? "$9.99";
-  const actionLabel = trial ? "Free Trial Week" : `${price}/month`;
+  const prices = elitePrices(plan);
+  const [productId, setProductId] = useState(ELITE_BASE_PRODUCT);
+  const selected = prices.find(product => product.productId === productId);
+  const sliderId = useId();
+  const actionLabel = selected ? `${selected.displayPrice}/month` : "Subscribe to Elite";
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function run(action: () => Promise<unknown>) {
@@ -77,17 +82,37 @@ export function ProDetails({ onClose }: { onClose?: () => void }) {
         <li>Your rider profile and username</li><li>Custom rider icons</li><li>Map visibility controls</li><li>Speed Sharing</li>
         <li>Nationwide Map</li><li>Color Mode</li><li>Distance colors</li>
       </ul>
-      {plan.development ? <button type="button" className="ss-ride-primary" aria-pressed={plan.elite} disabled={busy || !plan.ready || plan.elite}
+      {!plan.storeDisconnected && !plan.elite && selected && <div className="ss-elite-pricing">
+        <label htmlFor={sliderId}>Choose your monthly amount</label>
+        <output htmlFor={sliderId} className="ss-elite-pricing-amount">{selected.displayPrice}<span> / month</span></output>
+        <input id={sliderId} type="range" min={0} max={Math.max(1, prices.length - 1)} step={1}
+          value={Math.max(0, prices.findIndex(product => product.productId === productId))}
+          disabled={busy || prices.length < 2} aria-valuetext={`${selected.displayPrice} per month`}
+          aria-describedby={`${sliderId}-help`} onChange={event => {
+            const product = prices[Number(event.target.value)];
+            if (product) { setProductId(product.productId); setMessage(""); }
+          }} />
+        {prices.length > 1 && <div className="ss-elite-pricing-limits" aria-hidden="true"><span>{prices[0]?.displayPrice}</span><span>{prices[prices.length - 1]?.displayPrice}</span></div>}
+        <p id={`${sliderId}-help`} className="ss-pro-fine">Every amount includes all Elite features. Choose more if you’d like to support OOS.</p>
+      </div>}
+      {plan.storeDisconnected ? <>
+        <p className="ss-pro-fine">Elite testing is free. No Apple purchase or subscription is required.</p>
+        <button type="button" className="ss-ride-primary" disabled={busy || !plan.ready}
+          onClick={() => void run(async () => { await setProTestingPlan(plan.elite ? "free" : "elite"); setMessage(plan.elite ? "Free mode enabled." : "Elite testing is active."); })}>
+          {busy ? "Please wait…" : plan.elite ? "Switch to Free" : "Activate Elite Testing"}
+        </button>
+        {plan.elite && <p className="ss-pro-fine">Elite testing active</p>}
+      </> : plan.development ? <button type="button" className="ss-ride-primary" aria-pressed={plan.elite} disabled={busy || !plan.ready || !selected || plan.elite}
         onClick={() => void run(() => setProTestingPlan("elite"))}>{busy ? "Please wait…" : actionLabel}</button>
       : <>
         {plan.elite ? <button className="ss-ride-primary" disabled={busy} onClick={() => void run(managePro)}>Manage Subscription</button>
-        : <button className="ss-ride-primary" disabled={busy || !plan.ready || !plan.productAvailable} onClick={() => void run(async () => {
-          const outcome = await purchasePro();
+        : <button className="ss-ride-primary" disabled={busy} onClick={() => void run(async () => {
+          const outcome = await purchasePro(productId);
           if (outcome === "pending") setMessage("Your purchase is awaiting approval.");
           else if (outcome !== "cancelled") onClose?.();
         })}>{busy ? "Please wait…" : actionLabel}</button>}
       </>}
-      <p className="ss-pro-fine">{trial ? `After 1 week free, ${price}/month. ` : ""}Renews automatically until canceled. Cancel in your Apple account settings.</p>
+      {!plan.storeDisconnected && (plan.elite || selected) && <p className="ss-pro-fine">{!plan.elite && selected ? `${selected.displayPrice}/month. ` : ""}Renews automatically until canceled. Change your amount or cancel in your Apple account settings.</p>}
       <div className="ss-pro-links">
         {!plan.development && <button disabled={busy} onClick={() => void run(async () => { const result = await restorePro(); setMessage(result.elite ? "Membership restored." : "No active Elite subscription found."); })}>Restore Purchases</button>}
         <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noreferrer">Terms</a>

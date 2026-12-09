@@ -94,6 +94,17 @@ try {
     }
   } else {
     assert.equal(await page.locator('.ss-rider-popup dd').filter({hasText:'—'}).count(),2,'Older riders show unknown totals instead of fabricated zeros');
+    assert.match(await page.locator('.ss-rider-popup').innerText(),/22 MPH/,'Received live speed is converted to MPH');
+    await page.evaluate(()=>{
+      const subscription=window.riderZoom.subscriptions.find(s=>s.active);
+      subscription.listener([{id:'11111111-1111-4111-8111-111111111111',username:'RiderOne',icon:'eye',lat:47.5,lon:-122.3,speedMps:0}]);
+    });
+    assert.match(await page.locator('.ss-rider-popup').innerText(),/0 MPH/,'A stationary rider still has a visible speed row');
+    await page.evaluate(()=>{
+      const subscription=window.riderZoom.subscriptions.find(s=>s.active);
+      subscription.listener([{id:'11111111-1111-4111-8111-111111111111',username:'RiderOne',icon:'eye',lat:47.5,lon:-122.3}]);
+    });
+    assert.doesNotMatch(await page.locator('.ss-rider-popup').innerText(),/Speed|MPH/,'Withheld or invalid speed removes the previous value immediately');
   }
   await page.locator('.maplibregl-canvas').click({position:{x:15,y:15}});
   assert.equal(await page.locator('.ss-rider-popup-shell').count(),0,'Tapping outside closes the card');

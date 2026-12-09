@@ -1,12 +1,14 @@
 # Ride summary share cards
 
-## Current behavior — build 250, December 7, 2026
+## Current behavior — build 260, December 8, 2026
 
 The image uses the actual shared `RideSummaryContent` DOM and route map,
 captured by `html2canvas`, so its layout matches the in-app summary. A larger,
 centered OOS logo and name sit above the stats. The share box has no border;
 there is no visible Share Ride/Ride summary heading or Story/Post selector.
-The primary action says Share. Route and Top speed options remain. The current
+The primary action says Share. Route and Top speed options remain. An optional
+AI checkbox adds the full AI Generated label to the exported image; it defaults
+to off each time the dialog opens. A spinner reports image generation. The current
 export is a single 1080×1920 PNG. Normal route-map tile requests can occur;
 image generation does not upload ride data. The same prepared PNG is previewed
 and shared, with cancellation/stale-generation cleanup preserved.
