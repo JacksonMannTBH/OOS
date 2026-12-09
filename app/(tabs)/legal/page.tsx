@@ -54,7 +54,7 @@ export default function LegalPage() {
 
       <LegalSection id="privacy" title="What the app handles">
         <p>
-          <strong>Effective October 12, 2026.</strong> Out Of Sight is operated
+          <strong>Effective December 9, 2026.</strong> Out Of Sight is operated
           by Jackson Mann. For privacy questions or deletion requests, email{" "}
           <a href="mailto:jacksonmann253@gmail.com">
             jacksonmann253@gmail.com
@@ -70,6 +70,30 @@ export default function LegalPage() {
           geocoder to identify your state. Map tile requests also reveal the
           area being viewed to the map provider. These services may retain
           request logs under their own privacy policies.
+        </PrivacyRow>
+        <PrivacyRow title="Elite rider sharing">
+          Map visibility is off by default. If you enable it in Elite Settings,
+          our server receives your precise current position, heading when available,
+          username, chosen icon, and current ride distance and duration during an
+          active recorded ride, including while the screen is locked. Nearby OOS
+          users can see your map position and rider details. Your speed is sent and
+          shown only if you separately enable speed sharing.
+        </PrivacyRow>
+        <PrivacyRow title="Sharing controls and retention">
+          We keep only the latest shared position. Your saved ride history and
+          route are not uploaded. End Ride or turn off visibility to stop sharing.
+          If updates stop, the position expires within 45 seconds and is removed
+          by scheduled cleanup. Your username, icon, and choices are saved to a
+          profile for this app installation. Resetting preferences turns sharing
+          off and keeps your saved username and icon. You can request deletion
+          through the privacy contact above.
+        </PrivacyRow>
+        <PrivacyRow title="Elite subscriptions">
+          Apple processes iPhone payments. Our server verifies signed Apple
+          transaction and subscription status information and associates it with
+          your installation profile to activate and restore Elite access. We do
+          not receive your payment card details. Restoring access on another
+          device does not transfer your previous rider profile.
         </PrivacyRow>
         <PrivacyRow title="Live tracking on iPhone">
           Turning on Live tracking starts a location session that continues while
