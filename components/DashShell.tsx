@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import nextDynamic from "next/dynamic";
 import { LogoMark } from "./brand/Logo";
+import { LoadingRadar } from "./DataLoadingScreen";
 import { EMPTY_AIRCRAFT_SNAPSHOT, useAircraft } from "@/lib/hooks/useAircraft";
 import { useRiderPos } from "@/lib/hooks/useRiderPos";
 import { useRideStatusThresholds } from "@/lib/hooks/useRideStatusThresholds";
@@ -160,7 +161,12 @@ export function DashShell({ initial = EMPTY_AIRCRAFT_SNAPSHOT, mockOn = false, m
             priority
             unoptimized
             style={{ display: "block", width: "100%", height: "100%", objectFit: "contain" }}
-          /> : <LogoMark height="100%" width="100%" variant="closed" />}
+          /> : (
+            <span className="ss-no-eyes" aria-hidden="true">
+              <LogoMark height="100%" width="100%" variant="closed" className="ss-no-eyes__mark" />
+              <LoadingRadar className="ss-no-eyes__radar" />
+            </span>
+          )}
         </Link>
         <HomeActiveAircraft aircraft={visibleFlights} nearest={nearestVisible} statusColor={statusColor} mockParam={mockParam} />
         </div>

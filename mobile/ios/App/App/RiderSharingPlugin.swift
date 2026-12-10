@@ -45,9 +45,13 @@ public class RiderSharingPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             do {
                 if method == "PATCH" { RiderSharingSession.shared.preparePrivacyChange(body) }
-                let result = try await RiderSharingSession.shared.request(method: method, path: "profile", body: body)
-                if method == "PATCH" { RiderSharingSession.shared.confirmPrivacyChange(body) }
-                if let profile = result["profile"] as? [String: Any] { RiderSharingSession.shared.apply(profile: profile) }
+                let session = RiderSharingSession.shared
+                var result = try await session.request(method: method, path: "profile", body: body)
+                if method == "PATCH" { session.confirmPrivacyChange(body) }
+                if let profile = result["profile"] as? [String: Any] {
+                    session.apply(profile: profile)
+                    result["profile"] = session.settingsProfile(profile)
+                }
                 call.resolve(result)
             } catch { call.reject(error.localizedDescription) }
         }
@@ -109,6 +113,18 @@ final class RiderSharingSession {
         self.profile = profile
         if !canShare { stopSharing() } else { ensureStarted() }
     }
+    // Show the effective setting. A failed attempt to turn speed off can leave
+    // the server preference on even though this installation stopped sending it.
+    func settingsProfile(_ profile: [String: Any]) -> [String: Any] {
+        var effective = profile
+        effective["shareSpeed"] = speedSharingEnabled
+        return effective
+    }
+
+    private var speedSharingEnabled: Bool {
+        !speedHeld && profile?["shareSpeed"] as? Bool == true
+    }
+
     // Local privacy choices take effect before the network request. Failed
     // saves cannot resume sharing on reconnect or after an app restart.
     func preparePrivacyChange(_ changes: [String: Any]) {
@@ -197,8 +213,7 @@ final class RiderSharingSession {
         sequence += 1; uploading = true; lastUpload = Date()
         var body: [String: Any] = ["session": id, "sequence": sequence, "lat": fix.coordinate.latitude,
             "lon": fix.coordinate.longitude, "accuracy": fix.horizontalAccuracy, "capturedAt": fix.timestamp.timeIntervalSince1970 * 1000]
-        if !speedHeld, profile?["shareSpeed"] as? Bool == true,
-           let speed = SharedLocationPolicy.sharedSpeed(speed: fix.speed, accuracy: fix.speedAccuracy) {
+        if speedSharingEnabled, let speed = SharedLocationPolicy.currentSpeed(fix.speed) {
             body["speedMps"] = speed
         }
         if fix.course >= 0, fix.course < 360 { body["heading"] = fix.course }

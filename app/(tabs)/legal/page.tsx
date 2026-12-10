@@ -95,10 +95,12 @@ export default function LegalPage() {
           when recording is interrupted. Aircraft Live Tracking is a separate session.
         </PrivacyRow>
         {MEMBERSHIP_PREVIEW_ENABLED && <PrivacyRow title="Elite rider sharing">
-          If you enable map visibility in Elite Settings, your precise current
+          When you confirm map sharing in Elite Settings, your precise current
           location, username and chosen icon are sent to our server during an
           active recorded ride and shown to other OOS users, including while your
-          screen is locked. Speed is included only when you enable speed sharing.
+          screen is locked. The Share current speed switch controls whether other
+          riders can see your speed. Both switches start on during profile setup
+          and can be turned off before saving or at any time afterward.
           Only the latest shared position is stored; your recorded route is not
           uploaded. End Ride or turning visibility off removes the active position.
           If the phone loses its connection, the position disappears within 45

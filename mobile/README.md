@@ -3,21 +3,18 @@
 This directory contains the Capacitor Android and iPhone projects. The existing Bubblewrap/TWA
 project remains in `../android` as a recoverable fallback.
 
-## Current Android handoff — December 9, 2026
+## Current Android handoff — December 10, 2026
 
-Use branch **`codex/android-build-250-handoff`** and start with
-[`docs/android-build-250-handoff.md`](../docs/android-build-250-handoff.md).
-It contains shared source and native/backend references through installed iPhone
-**1.0.5 (274)**, including the rider map grouping, attached cards, holographic
-Elite styling, paid price slider and iPhone Start Ride tilt reference. TestFlight
-build **1.0.5 (259)** is the earlier store-disconnected tester reference.
+Use branch **`codex/android-build-250-handoff`** and start with the
+[Android handoff notes](../docs/android-build-250-handoff.md). It includes shared
+source and native/backend reference code through installed iPhone **1.0.5 (293)**,
+including the updated Elite Settings, five map icons, locally remembered Color
+Mode, shared-speed policy and two-axis Start Ride shimmer.
 
-Android still needs native recorder/Live Tracking/sharing bridges, Google Play
-billing with AWS verification, and migration of its legacy network path to
-AWS. Normal Android packaging still excludes memberships while the paid
-settings fail closed, so it is **not ready for release**. The handoff lists
-the implementation order and tests required before enabling an Android Elite
-distribution build. No Android APK/AAB has been signed or uploaded.
+The checked-in Android package uses legacy transport with membership disabled.
+Keep the native billing, recorder, tracking and sharing work already present in
+your Android checkout when merging. The notes list the remaining integration
+and device checks for an Elite distribution build.
 
 ## Historical Firebase setup
 

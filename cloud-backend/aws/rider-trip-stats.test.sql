@@ -2,7 +2,7 @@
 do $$
 declare owner text:=md5(gen_random_uuid()::text)||md5(gen_random_uuid()::text);
   id uuid; session uuid:=gen_random_uuid(); next_session uuid:=gen_random_uuid();
-  point jsonb; response jsonb; card jsonb;
+  point jsonb; response jsonb; card jsonb; icon_id text;
 begin
   response:=public.oos_rider_command(owner,'register','{}');
   id:=(response#>>'{result,profile,id}')::uuid;
@@ -16,6 +16,11 @@ begin
   assert (card->>'distanceMeters')::double precision=29611.9296, 'distance returned';
   assert (card->>'durationSeconds')::double precision=2520, 'duration returned';
   assert (public.oos_rider_card(id)->>'durationSeconds')::double precision=2520, 'snapshot returns current totals';
+  foreach icon_id in array array['car','truck','cheese','motorcycle','dog'] loop
+    response:=public.oos_rider_command(owner,'update',jsonb_build_object('icon',icon_id));
+    assert response#>>'{result,profile,icon}'=icon_id, 'profile saves the new icon';
+    assert public.oos_rider_card(id)->>'icon'=icon_id, 'map card returns the new icon';
+  end loop;
   response:=public.oos_rider_command(owner,'update','{"shareSpeed":false}');
   card:=response#>'{events,0,payload,rider}';
   assert not card?'speedMps' and card?'distanceMeters' and card?'durationSeconds', 'speed preference remains independent';

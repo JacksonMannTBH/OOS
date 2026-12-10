@@ -2,9 +2,8 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import backend from "../mobile/backend.json";
 import { IOS_BUILD, usesAppleBackend } from "./apple-backend";
-import { getDevicePreference, updateDevicePreferences } from "./device-preferences";
+import { getDevicePreference, RIDER_SERVER_PROFILE_KEY, updateDevicePreferences } from "./device-preferences";
 import { RIDER_PREFERENCES_KEY, RIDER_PROFILE_CHANGED, validRiderIcon, type RiderPreferences, type RiderProfile } from "./rider-sharing";
-const SERVER_PROFILE_KEY="oos_rider_server_profile";
 
 const native = registerPlugin<{
   request(options: { method: string; path: string; body?: Record<string, unknown> }): Promise<{ profile: RiderProfile }>;
@@ -20,7 +19,7 @@ const messages: Record<string, string> = {
 let pending: Promise<unknown> = Promise.resolve();
 let localID: string | null = null;
 export function ownRiderID() {
-  if (!localID) { try { localID=JSON.parse(getDevicePreference(SERVER_PROFILE_KEY)??"null")?.id??null; } catch { /* No saved profile yet. */ } }
+  if (!localID) { try { localID=JSON.parse(getDevicePreference(RIDER_SERVER_PROFILE_KEY)??"null")?.id??null; } catch { /* No saved profile yet. */ } }
   return localID;
 }
 async function request(method: string, body?: Partial<RiderPreferences>): Promise<RiderProfile> {
@@ -46,7 +45,7 @@ async function request(method: string, body?: Partial<RiderPreferences>): Promis
   localID = result.profile.id;
   // The server response is authoritative. A local cache failure must not make
   // a successful privacy change appear to have failed or roll the UI back.
-  const cache={ [SERVER_PROFILE_KEY]:JSON.stringify(result.profile),...(method==="PATCH"?{[RIDER_PREFERENCES_KEY]:JSON.stringify(result.profile)}:{}) };
+  const cache={ [RIDER_SERVER_PROFILE_KEY]:JSON.stringify(result.profile),...(method==="PATCH"?{[RIDER_PREFERENCES_KEY]:JSON.stringify(result.profile)}:{}) };
   await updateDevicePreferences(cache).catch(()=>undefined);
   window.dispatchEvent(new CustomEvent(RIDER_PROFILE_CHANGED, { detail: result.profile }));
   return result.profile;

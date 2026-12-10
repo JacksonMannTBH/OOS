@@ -86,6 +86,7 @@ final class ProSubscriptionSession {
     private var lastSyncedTransaction: UInt64?
     private var lastSync = Date.distantPast
     private var syncFailed = false
+    private var appearanceVerificationPending = false
     private var updates: Task<Void, Never>?
     private var foregroundObserver: NSObjectProtocol?
     private var expirationTask: Task<Void, Never>?
@@ -199,19 +200,25 @@ final class ProSubscriptionSession {
         #else
         try? await loadProducts()
         var entitled = false
+        var failedToVerify = false
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result, Self.productIDs.contains(transaction.productID),
                   transaction.revocationDate == nil, !transaction.isUpgraded else { continue }
             if lastSyncedTransaction != transaction.id || Date().timeIntervalSince(lastSync) >= 300 || syncFailed {
                 do { try await synchronize(result); await transaction.finish() }
-                catch { syncFailed = true }
+                catch { syncFailed = true; failedToVerify = true }
             }
             entitled = (serverExpiration ?? .distantPast) > Date()
         }
         elite = entitled
         expiration = entitled ? serverExpiration : nil
+        appearanceVerificationPending = failedToVerify && !entitled
         #if DEBUG
-        if testingPlan != "store" { elite = testingPlan == "elite"; expiration = nil }
+        if testingPlan != "store" {
+            elite = testingPlan == "elite"
+            expiration = nil
+            appearanceVerificationPending = false
+        }
         #endif
         RiderSharingSession.shared.setMembership(elite)
         expirationTask?.cancel()
@@ -232,6 +239,7 @@ final class ProSubscriptionSession {
             "productError": productError as Any? ?? NSNull(),
             "trialEligible": false, "displayPrice": products.first(where: { $0.id == Self.productID })?.displayPrice as Any? ?? NSNull(),
             "expiresAt": expiration.map { $0.timeIntervalSince1970 * 1000 } as Any? ?? NSNull()]
+        if appearanceVerificationPending { value["appearanceVerificationPending"] = true }
         #if OOS_ELITE_TESTING
         value["development"] = true
         value["storeDisconnected"] = true

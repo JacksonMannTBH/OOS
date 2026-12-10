@@ -205,7 +205,7 @@ public class SharedLocationPlugin: CAPPlugin, CAPBridgedPlugin, @preconcurrency 
                     "coords": ["latitude": location.coordinate.latitude, "longitude": location.coordinate.longitude,
                         "accuracy": location.horizontalAccuracy, "altitude": location.altitude,
                         "altitudeAccuracy": location.verticalAccuracy >= 0 ? location.verticalAccuracy as Any : NSNull(),
-                        "speed": location.speed >= 0 ? location.speed as Any : NSNull(),
+                        "speed": SharedLocationPolicy.currentSpeed(location.speed).map { $0 as Any } ?? NSNull(),
                         "heading": location.course >= 0 ? location.course as Any : NSNull(),
                         "course": location.course >= 0 ? location.course as Any : NSNull(),
                         "magneticHeading": NSNull(), "trueHeading": NSNull(), "headingAccuracy": NSNull()]

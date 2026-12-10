@@ -17,7 +17,7 @@ export function HomeActiveAircraft({ aircraft, nearest, statusColor, mockParam }
 }) {
   const title = aircraft.length > 0 ? "Active Air Support" : "No Eyes";
   return <section className="ss-home-aircraft" aria-label={title}>
-    <h1>{title}</h1>
+    <h1 className={aircraft.length === 0 ? "ss-no-eyes__title" : undefined}>{title}</h1>
     {aircraft.length > 0 && <nav aria-label="Active aircraft" className="ss-home-aircraft-scroll ss-scroll">
       <div className="ss-home-aircraft-track">
         {aircraft.map(plane => {

@@ -4,7 +4,7 @@ import { createBackendRealtimeClient } from "./backend-realtime";
 import { IOS_BUILD, usesAppleBackend } from "./apple-backend";
 import backend from "../mobile/backend.json";
 import { ridersBackendURL } from "./rider-profile-client";
-import { RiderCollection, RIDER_REFRESH_INTERVAL_MS, riderInBounds, riderTopics, type RiderBounds, type SharedRider } from "./rider-sharing";
+import { RiderCollection, RIDER_ICON_SET, RIDER_REFRESH_INTERVAL_MS, riderInBounds, riderTopics, type RiderBounds, type SharedRider } from "./rider-sharing";
 
 /** Viewport-scoped subscriptions; no rider coordinates travel on aircraft topics. */
 export function subscribeRiders(bounds: RiderBounds | RiderBounds[], listener: (riders: SharedRider[]) => void): () => void {
@@ -35,6 +35,7 @@ export function subscribeRiders(bounds: RiderBounds | RiderBounds[], listener: (
     try {
       const settled = await Promise.allSettled(areas.map(async area => {
         const query = new URLSearchParams(Object.entries(area).map(([k, v]) => [k, String(v)]));
+        if (aws) query.set("iconSet", RIDER_ICON_SET);
         const response = await fetch(`${aws ? "/api/rider-service" : ridersBackendURL}/riders?${query}`, {
           headers: aws ? {} : { apikey: backend.publishableKey }, signal: controller.signal, cache: "no-store",
         });

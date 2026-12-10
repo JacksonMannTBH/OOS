@@ -71,7 +71,7 @@ export function prepareBasemapColors(style: StyleSpecification, mode: ColorMode)
 }
 
 export function applyBasemapColors(map: Pick<Map, "getStyle" | "getPaintProperty" | "setPaintProperty">, mode: ColorMode): void {
-  for (const layer of map.getStyle().layers ?? []) {
+  for (const layer of map.getStyle()?.layers ?? []) {
     const colors = (layer.metadata as Record<string, unknown> | undefined)?.[BASEMAP_COLORS];
     if (!colors || typeof colors !== "object") continue;
     for (const [property, original] of Object.entries(colors)) {

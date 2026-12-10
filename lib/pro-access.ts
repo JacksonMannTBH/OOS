@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { COLOR_MODE_ELITE_EXPIRY_KEY, updateDevicePreferences } from "./device-preferences";
 import { ELITE_BASE_PRODUCT, ELITE_PREVIEW_PRICES, type ElitePrice } from "./elite-pricing";
 import { hasMembershipFeature, isEliteFeature, type MembershipFeature } from "./membership-features";
 
@@ -17,6 +18,7 @@ export type ProStatus = {
   products?: ElitePrice[];
   trialEligible?: boolean;
   expiresAt: number | null;
+  appearanceVerificationPending?: boolean;
 };
 // Only a confirmed StoreKit eligibility result can advertise the introductory trial.
 export function proTrialAvailable(plan: Pick<ProStatus, "ready" | "pro" | "trialEligible">): boolean {
@@ -43,12 +45,21 @@ export function proServerSnapshot() { return initial; }
 export function subscribePro(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 function publish(next: ProStatus) {
   const pro = next.pro || (next.elite ?? false);
+  const firstStatus = !status.ready;
   const tierChanged = status.pro !== pro || status.elite !== (next.elite ?? false);
+  const expiryChanged = status.expiresAt !== next.expiresAt;
+  const appearanceVerificationChanged = Boolean(status.appearanceVerificationPending) !== Boolean(next.appearanceVerificationPending);
   status = { ...next, pro, elite: next.elite ?? false, enabled: Capacitor.isPluginAvailable("OOSPro"), ready: true };
+  if (status.enabled && Capacitor.isNativePlatform() && !status.appearanceVerificationPending &&
+      (firstStatus || tierChanged || expiryChanged || appearanceVerificationChanged)) {
+    const verifiedUntil = status.elite ? status.expiresAt ?? 0 : 0;
+    // Only the appearance may use this timestamp while the next launch verifies membership.
+    void updateDevicePreferences({ [COLOR_MODE_ELITE_EXPIRY_KEY]: String(verifiedUntil) }).catch(() => {});
+  }
   listeners.forEach(listener => listener());
   if (typeof window !== "undefined" && window.dispatchEvent) {
     window.dispatchEvent(new Event(PRO_CHANGED));
-    if (tierChanged) window.dispatchEvent(new Event("oos:pro-tier-changed"));
+    if (firstStatus || tierChanged || appearanceVerificationChanged) window.dispatchEvent(new Event("oos:pro-tier-changed"));
   }
   return status;
 }

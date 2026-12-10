@@ -4,11 +4,17 @@ type NativeStorage = {
 };
 type BrowserStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+export const COLOR_MODE_ELITE_EXPIRY_KEY = "oos_color_mode_elite_until";
+export const RIDER_SERVER_PROFILE_KEY = "oos_rider_server_profile";
+export const RIDER_MAP_SETUP_KEY = "oos_rider_map_setup";
+
 export const DEVICE_PREFERENCE_KEYS = [
   "oos_color_mode",
+  COLOR_MODE_ELITE_EXPIRY_KEY,
   "oos_distance_palette",
   "oos_elite_ui_preferences",
-  "oos_rider_server_profile",
+  RIDER_SERVER_PROFILE_KEY,
+  RIDER_MAP_SETUP_KEY,
   "oos_subscription_announcement_seen",
   "oos_nationwide_map_enabled",
   "oos_ride_angles_enabled",

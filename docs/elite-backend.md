@@ -38,6 +38,48 @@ See [Elite subscription setup](elite-subscriptions.md) for Apple configuration,
 verification, deployment receipts, and the TestFlight review status. The AWS
 section below and historical implementation notes describe earlier deployments.
 
+## Current client and icon contract — December 10, 2026
+
+- Build 293 preselects map visibility and speed in new Elite setup drafts.
+  Saving the first username submits the selected preferences together. A named
+  profile retains its saved choices. Ride presence still requires an active
+  ride and verified Elite status.
+- AWS icon set 3 includes Sports car, Truck, Cheese, Motorcycle and Dog.
+  Migrations 005 and 006 extend the allowlist. When a client requests an older
+  icon set, the API supplies Eye for icons unavailable to that client.
+- The iPhone live publisher uses the current speedometer sample in m/s, within
+  0–150 m/s. An omitted speed clears the receiver's previous speed. The recorded
+  peak retains its separate accuracy rules.
+
+## Scheduled simulated riders — December 9, 2026
+
+The AWS rider feed adds these riders to map snapshots within the requested
+viewport. Each runs once per day in Pacific time, moves at 45–90 mph, and
+expires at the end of the route. The API marks their records as simulated.
+
+| Rider | Route | Daily start |
+| --- | --- | --- |
+| RainCityR6 | Edmonds to Kent | 7 a.m. |
+| NarrowsNinja | Gig Harbor to Fife | 8 a.m. |
+| SoundSide600 | Ruston to Kent | 9 a.m. |
+| PNWGixxer | Olympia to Tacoma | 10 a.m. |
+| FerryFZ | Edmonds to Kent | 11 a.m. |
+| WhatsRuston | Ruston to Kent | Noon |
+| TacomaTriple | Olympia to Tacoma | 1 p.m. |
+| S1KStunt | Edmonds to Kent | 2 p.m. |
+| SouthSoundZ | Gig Harbor to Fife | 3 p.m. |
+| 750Yana | Gig Harbor to Fife | 4 p.m. |
+| SUSCBR | Olympia to Tacoma | 5 p.m. |
+| CascadeCBR | Edmonds to Kent | 6 p.m. |
+| Fogline750 | Gig Harbor to Fife | 7 p.m. |
+| RustBeltR1 | Ruston to Kent | 8 p.m. |
+
+The fixed road paths were generated with [OSRM](https://map.project-osrm.org/about.html)
+from [OpenStreetMap data](https://www.openstreetmap.org/copyright).
+The Features Lambda was updated from its verified live bundle on OOSDEV with
+artifact `iphone-services/scheduled-riders/8c30bcbf57bbd62c2b8b126c9aa2b4846ee19ab2161053cda1431a229011e910.zip`
+in `oosdev-backend-assets-267924476591-us-east-2`. No schema migration is needed.
+
 ## AWS current-ride totals — December 6, 2026
 
 The iPhone uses the AWS `rider-service` API. Optional `distanceMeters` and

@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
 import { DevicePreferenceStore, DEVICE_PREFERENCE_KEYS } from "./device-preference-store";
+export { COLOR_MODE_ELITE_EXPIRY_KEY, RIDER_MAP_SETUP_KEY, RIDER_SERVER_PROFILE_KEY } from "./device-preference-store";
 
 let store: DevicePreferenceStore | undefined;
 function preferences(): DevicePreferenceStore {

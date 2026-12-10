@@ -14,7 +14,8 @@ export function setMapDisplayStyle(map: Map, detail: "radar" | "ride" | null = "
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      if (!disposed && map.isStyleLoaded()) applyBasemapColors(map, readColorMode());
+      // The style can accept paint changes while its sources are loading tiles.
+      if (!disposed) applyBasemapColors(map, readColorMode());
     });
   };
   const storage = (event: StorageEvent) => { if (!event.key || event.key === COLOR_MODE_KEY) schedule(); };

@@ -31,8 +31,9 @@ export function useRideButtonTilt(enabled: boolean) {
           const { horizontal, depth } = tilt;
           if (!Number.isFinite(horizontal) || !Number.isFinite(depth)) return;
           const side = Math.max(-1, Math.min(1, horizontal * 1.8));
-          const forward = Math.max(-1, Math.min(1, depth));
-          button.style.setProperty("--ss-ride-shimmer-x", `${side * 73}%`);
+          const forward = Math.max(-1, Math.min(1, depth * 1.6));
+          button.style.setProperty("--ss-ride-shimmer-x", `${side * 48}%`);
+          button.style.setProperty("--ss-ride-shimmer-y", `${-forward * 40}%`);
           button.style.setProperty("--ss-ride-shimmer-skew", `${-12 + side * 19 + forward * 12}deg`);
         }).then(id => {
           if (stopped) clear(id);
@@ -43,6 +44,7 @@ export function useRideButtonTilt(enabled: boolean) {
           stopped = true;
           if (watchId) clear(watchId);
           button.style.removeProperty("--ss-ride-shimmer-x");
+          button.style.removeProperty("--ss-ride-shimmer-y");
           button.style.removeProperty("--ss-ride-shimmer-skew");
         };
       }, document);

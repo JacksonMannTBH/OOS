@@ -5,6 +5,7 @@ import { database } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { appleResponse } from './apple-subscriptions.mjs';
 import { testingResponse } from './elite-testing.mjs';
+import { withScheduledRiders } from './scheduled-riders.ts';
 const jwks = createRemoteJWKSet(new URL('https://firebaseappcheck.googleapis.com/v1/jwks'));
 const project = process.env.FIREBASE_PROJECT_NUMBER;
 const allowed = new Set(process.env.NATIVE_APP_IDS?.split(','));
@@ -25,6 +26,7 @@ async function rpc(name,args) {
   return rows[0].value;
 }
 const headers = {'content-type':'application/json','cache-control':'no-store'};
+const riderRpc = withScheduledRiders(rpc);
 const json=(statusCode,value)=>({statusCode,headers,body:JSON.stringify(value)});
 let salt;
 export async function http(event) {
@@ -56,7 +58,7 @@ export async function http(event) {
   if (path==='/api/police') response=await createPoliceHandler(()=>undefined,rpc,undefined,authorized)(request);
   else if (path.startsWith('/api/rider-service/')) {
     salt ??= (await database().query('select salt from public.oos_rider_registration_config limit 1')).rows[0].salt;
-    response=await createRidersHandler(name=>name==='RIDER_REGISTRATION_SALT'?salt:undefined,rpc,async()=>{},Date.now,authorized)(request);
+    response=await createRidersHandler(name=>name==='RIDER_REGISTRATION_SALT'?salt:undefined,riderRpc,async()=>{},Date.now,authorized)(request);
   } else return json(404,{error:'not_found'});
   return {statusCode:response.status,headers:Object.fromEntries(response.headers),body:await response.text()};
 }

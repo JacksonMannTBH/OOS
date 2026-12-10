@@ -31,15 +31,13 @@ enum SharedLocationPolicyTests {
         precondition(!accepts(previous: now))
         precondition(!accepts(age: 2, previous: now.addingTimeInterval(-1)))
         precondition(accepts(previous: now.addingTimeInterval(-1)))
-        // A valid but less precise live reading must still reach other riders.
-        precondition(SharedLocationPolicy.sharedSpeed(speed: 12, accuracy: 4) == 12)
-        precondition(SharedLocationPolicy.sharedSpeed(speed: 0, accuracy: 0) == 0)
-        precondition(SharedLocationPolicy.sharedSpeed(speed: 150, accuracy: 1) == 150)
+        // Both current-speed paths accept the same values without relying on
+        // speed accuracy metadata, including a reported stop at 0 MPH.
+        precondition(SharedLocationPolicy.currentSpeed(12) == 12)
+        precondition(SharedLocationPolicy.currentSpeed(0) == 0)
+        precondition(SharedLocationPolicy.currentSpeed(150) == 150)
         for speed in [-1.0, 151, .nan, .infinity] {
-            precondition(SharedLocationPolicy.sharedSpeed(speed: speed, accuracy: 1) == nil)
-        }
-        for accuracy in [-1.0, .nan, .infinity] {
-            precondition(SharedLocationPolicy.sharedSpeed(speed: 12, accuracy: accuracy) == nil)
+            precondition(SharedLocationPolicy.currentSpeed(speed) == nil)
         }
         print("PASS shared location ownership, demand, freshness, sample ordering, and valid live speed sharing")
     }

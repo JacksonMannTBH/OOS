@@ -1,4 +1,5 @@
-import { validRiderBounds, validRiderIcon, validRiderUsername, type RiderBounds } from "../../lib/rider-sharing";
+import { NEW_RIDER_ICON_IDS } from "../../lib/elite-rider-icons";
+import { RIDER_ICON_SET, validRiderBounds, validRiderIcon, validRiderUsername, type RiderBounds } from "../../lib/rider-sharing";
 type Env = (name: string) => string | undefined;
 type Rpc = (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 type Broadcast = (events: unknown[]) => Promise<void>;
@@ -31,7 +32,15 @@ export function createRidersHandler(env: Env, rpc: Rpc, broadcast: Broadcast, no
         if (names.some(n => !url.searchParams.has(n))) return reply({ error: "invalid_bounds" }, 400);
         const bounds = Object.fromEntries(names.map(n => [n, Number(url.searchParams.get(n))])) as RiderBounds;
         if (!validRiderBounds(bounds)) return reply({ error: "invalid_bounds" }, 400);
-        return reply(await rpc("oos_rider_read", { p_bounds: bounds }));
+        const snapshot = await rpc("oos_rider_read", { p_bounds: bounds });
+        const iconSet = url.searchParams.get("iconSet");
+        if (iconSet === RIDER_ICON_SET || !Array.isArray(snapshot.riders)) return reply(snapshot);
+        // Earlier clients drop the entire marker when they receive an unfamiliar icon.
+        const riders = snapshot.riders.map(rider => {
+          const unsupported = iconSet === "2" ? rider.icon === "dog" : NEW_RIDER_ICON_IDS.some(icon => icon === rider.icon);
+          return unsupported ? { ...rider, icon: "eye" } : rider;
+        });
+        return reply({ ...snapshot, riders });
       }
       const action = ({ "POST profile": "register", "GET profile": "profile", "PATCH profile": "update", "POST presence/start": "start", "POST presence": "heartbeat", "DELETE presence": "stop", "DELETE profile": "delete" } as Record<string, string>)[`${request.method} ${path}`];
       if (!action) return reply({ error: "not_found" }, 404);

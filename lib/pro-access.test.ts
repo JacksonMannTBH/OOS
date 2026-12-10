@@ -17,10 +17,18 @@ test('Elite gates map and color settings without locking core features or erasin
   let pro = false;
   let elite = false;
   let fails = false;
+  let pendingStatus: Promise<void> | undefined;
+  let statusCalls = 0;
+  let expiresAt: number | null = null;
   let outcome:'cancelled'|'pending'|undefined;
-  const status = () => ({ ready:true, pro, elite, development:true, testingPlan:'store', displayPrice:'$4.00', productAvailable:true, expiresAt:null });
+  const status = () => ({ ready:true, pro, elite, development:true, testingPlan:'store', displayPrice:'$4.00', productAvailable:true, expiresAt });
   registerPlugin('OOSPro',{ios:{
-    status:async()=> { if (fails) throw new Error('Unavailable'); return status(); },
+    status:async()=> {
+      statusCalls++;
+      if (fails) throw new Error('Unavailable');
+      await pendingStatus;
+      return status();
+    },
     purchase:async({productId}:{productId:string})=> { purchases.push(productId); return {...status(),outcome}; },
     restore:async()=>status(),
     setTestingPlan:async({plan}:{plan:string})=> { pro=plan==='elite'; elite=plan==='elite'; return status(); },
@@ -87,7 +95,21 @@ test('Elite gates map and color settings without locking core features or erasin
   assert.equal(colors.readColorMode(),'green');
   assert.equal(distance.readDistancePalette(),'ocean');
   assert.equal(nationwide.readNationwideMapEnabled(),true);
-  await colors.writeColorMode('blue');
+  const callsBeforeRefresh = statusCalls;
+  let finishStatus!: () => void;
+  pendingStatus = new Promise<void>(resolve => { finishStatus = resolve; });
+  const backgroundRefresh = access.refreshPro();
+  const colorChange = colors.writeColorMode('blue');
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(statusCalls, callsBeforeRefresh + 1);
+    assert.equal(colors.readColorMode(), 'blue', 'The saved color changes during the pending membership refresh');
+    assert(events.includes(colors.COLOR_MODE_EVENT));
+  } finally {
+    finishStatus();
+    pendingStatus = undefined;
+    await Promise.all([backgroundRefresh, colorChange]);
+  }
   await distance.writeDistancePalette('sunset');
   assert.equal(colors.readColorMode(),'blue');
   assert.equal(distance.readDistancePalette(),'sunset');
@@ -107,6 +129,12 @@ test('Elite gates map and color settings without locking core features or erasin
   assert.equal(colors.readColorMode(),'blue');
   assert.equal(distance.readDistancePalette(),'sunset');
   assert.equal(nationwide.readNationwideMapEnabled(),true);
+  expiresAt = Date.now() - 1;
+  await access.refreshPro();
+  elite = false;
+  await assert.rejects(colors.writeColorMode('green'), /OOS Elite/);
+  assert.equal(storage.get('oos_color_mode'), 'blue');
+  expiresAt = null;
   await access.setProTestingPlan('free');
   assert(events.includes('oos:pro-tier-changed'));
   for (const pending of ['cancelled','pending'] as const) {

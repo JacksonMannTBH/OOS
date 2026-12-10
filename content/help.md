@@ -82,11 +82,12 @@ tap **Share image**. On iPhone, use the share sheet to send or save the image.
 Share cards are created on your phone and work offline.
 
 <!-- membership-preview:start -->
-Elite members can choose a username and icon in **Elite Settings**, then enable
-**Visible to other riders** to appear on other users’ maps during a recorded
-ride. Confirming visibility shares your username, icon, current ride distance,
-riding time and precise current location, including
-while the screen is locked. **Share current speed** separately controls whether
+Elite members can choose a map icon and username in **Elite Settings**.
+**Visible to other riders** and **Share current speed** start on during setup.
+You can turn either off before saving. **Save and share** enables the selected
+sharing options for active recorded rides, including while the screen is locked.
+Map visibility shares your username, icon, ride distance, riding time, and
+precise current location. **Share current speed** separately controls whether
 other riders can see your MPH. End Ride or turning visibility off removes your
 marker. If your connection is lost, the marker disappears within 45 seconds.
 Your profile belongs to this installation, with no login, recovery or transfer.

@@ -65,6 +65,29 @@ test("database access and validation errors have useful response codes",async()=
   for(const [error,status] of [["elite_required",403],["username_taken",409],["rate_limited",429],["installation_missing",401],["session_ended",400]] as const){const run=handler(async()=>({result:{error}}));assert.equal((await run(call("profile"))).status,status);}
 });
 const rider=(id:string,version:number,speed=true):SharedRider=>({id,version,username:"Rider_1",icon:"eye",lat:37,lon:-122,capturedAt:now,expiresAt:now+45000,...speed?{speedMps:12}:{}});
+test("new profile icons stay visible on older map clients", async () => {
+  const icons = ["car", "truck", "cheese", "motorcycle", "dog"];
+  const riders = [...icons, "skull"].map((icon, i) => ({
+    ...rider(`11111111-1111-4111-8111-${String(i).padStart(12, "0")}`, i + 1), icon,
+  }));
+  const run = handler(async (name, args) => name === "oos_rider_read"
+    ? { riders, serverTime: now } : { result: { profile: args.p_body } });
+  for (const icon of icons) {
+    const response = await run(call("profile", "PATCH", { icon }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).profile.icon, icon);
+  }
+  const path = "riders?west=-123&east=-121&south=36&north=38";
+  const compatible = await (await run(call(path))).json();
+  assert.deepEqual(compatible, { riders: riders.map((rider, i) => i < icons.length ? { ...rider, icon: "eye" } : rider), serverTime: now });
+  const previous = await (await run(call(path + "&iconSet=2"))).json();
+  assert.deepEqual(previous, { riders: riders.map(rider => rider.icon === "dog" ? { ...rider, icon: "eye" } : rider), serverTime: now });
+  const expanded = await (await run(call(path + "&iconSet=3"))).json();
+  assert.deepEqual(expanded, { riders, serverTime: now });
+  const collection = new RiderCollection();
+  for (const rider of expanded.riders) assert(collection.accept({ id: rider.id, version: rider.version, rider }));
+  assert.equal(collection.list(now).length, riders.length);
+});
 test("two rider feed removes speed and ignores delayed updates after hiding or ending",()=>{
   const a=rider("11111111-1111-4111-8111-111111111111",1),b=rider("22222222-2222-4222-8222-222222222222",2);
   const collection=new RiderCollection();

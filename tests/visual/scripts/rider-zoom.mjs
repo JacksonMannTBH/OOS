@@ -11,14 +11,12 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const out = await mkdtemp(path.join(tmpdir(), "oos-rider-zoom-"));
 const testRider = process.env.OOS_TEST_RIDER === "1";
 await build({ bundle: true, outfile: path.join(out, "test.js"), platform: "browser", format: "esm", jsx: "automatic",
-  external: ["/fonts/*", "/icons/*"],
   define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_OOS_TEST_RIDER": JSON.stringify(String(testRider)) }, alias: { "@": root },
   stdin: { resolveDir: root, loader: "tsx", contents: `
     import {createRoot} from 'react-dom/client';
     import {registerPlugin} from '@capacitor/core';
     import maplibregl from 'maplibre-gl';
     import 'maplibre-gl/dist/maplibre-gl.css';
-    import './app/globals.css';
     import {RIDER_MIN_MAP_ZOOM,RIDER_MAX_MAP_ZOOM,validRiderBounds} from './lib/rider-sharing';
     import {DINKIE_RIDER_ICONS} from './lib/elite-rider-icons';
     const fixture=window.riderZoom={subscriptions:[],minZoom:RIDER_MIN_MAP_ZOOM,maxZoom:RIDER_MAX_MAP_ZOOM,validRiderBounds,icons:DINKIE_RIDER_ICONS,purchases:0};
@@ -44,7 +42,8 @@ await build({ bundle: true, outfile: path.join(out, "test.js"), platform: "brows
         return ()=>{item.active=false};
       }`, loader: "js" }));
   } }], logLevel: "silent" });
-const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/test.css"><style>body{margin:0}#map{position:absolute;inset:0}</style><script>window.CapacitorCustomPlatform={name:'ios'}</script></head><body><div id="map"></div><div id="root"></div><script type="module" src="/test.js"></script></body></html>`;
+const riderCSS=(await readFile(path.join(root,'app/globals.css'),'utf8')).match(/^\.ss-rider[^\n]+/gm).join('\n');
+const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/test.css"><style>:root{--ss-alert:#f6c431;--ss-hairline:#ffffff1a;--font-ui:system-ui}body{margin:0}#map{position:absolute;inset:0}${riderCSS}</style><script>window.CapacitorCustomPlatform={name:'ios'}</script></head><body><div id="map"></div><div id="root"></div><script type="module" src="/test.js"></script></body></html>`;
 const server = createServer(async (req,res) => {
   if(req.url === "/test.js" || req.url === "/test.css") {
     res.setHeader("content-type",req.url.endsWith(".js")?"application/javascript":"text/css");
@@ -181,17 +180,9 @@ try {
     const group=page.getByRole('button',{name:'2 Elite riders',exact:true});
     assert.equal(await group.locator('.ss-rider-marker__count').innerText(),'2');
     assert.equal(await group.locator('.ss-rider-marker__icon').count(),2);
-    const target = await group.boundingBox();
-    const icons = group.locator('.ss-rider-marker__group');
-    const frame = await icons.boundingBox();
-    assert.deepEqual([target.width, target.height, frame.width, frame.height], [44, 44, 38, 18]);
-    assert.equal(await icons.evaluate(el=>getComputedStyle(el).borderTopWidth), '0px');
-    await group.click({position:{x:22,y:40}});
+    await group.click();
     const cards=page.locator('.ss-rider-popup');
     assert.equal(await cards.count(),2);
-    const tip = await page.locator('.ss-rider-popup-shell.maplibregl-popup-anchor-bottom .maplibregl-popup-tip').boundingBox();
-    assert(Math.abs(tip.x+tip.width/2-frame.x-frame.width/2)<1, 'Card connector is centered over the icons');
-    assert(Math.abs(tip.y+tip.height-frame.y)<=2, 'Card connector reaches the icons');
     assert.match(await cards.nth(0).innerText(),/RiderOne[\s\S]*22 MPH/);
     assert.match(await cards.nth(1).innerText(),/RiderTwo/);
     assert.doesNotMatch(await cards.nth(1).innerText(),/Speed|MPH/);

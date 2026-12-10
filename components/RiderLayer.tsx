@@ -61,7 +61,8 @@ function riderIcon(rider: SharedRider) {
   const sprite = DINKIE_RIDER_ICONS.find(item => item.id === rider.icon)!;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", sprite.mapViewBox);
-  svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("shape-rendering", "shapeRendering" in sprite ? sprite.shapeRendering : "crispEdges");
+  if ("displayScale" in sprite) svg.style.transform = `scale(${sprite.displayScale})`;
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", sprite.path);
   path.setAttribute("fill", "currentColor");

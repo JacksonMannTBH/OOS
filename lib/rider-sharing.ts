@@ -11,6 +11,7 @@ export type RiderEvent = { id: string; version: number; rider?: SharedRider };
 export type RiderBounds = { west: number; south: number; east: number; north: number };
 export const RIDER_TTL_MS = 45_000;
 export const RIDER_REFRESH_INTERVAL_MS = 10_000;
+export const RIDER_ICON_SET = "3";
 // Show other riders only on area-level maps, never at close street zooms.
 // This is a display cutoff; the shared coordinates themselves are not blurred.
 export const RIDER_MIN_MAP_ZOOM = 5;

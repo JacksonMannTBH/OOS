@@ -1,23 +1,53 @@
-# Android handoff — OOS features through phone build 274
+# Android handoff — OOS features through phone build 293
 
-Updated December 9, 2026. Continue using **`codex/android-build-250-handoff`**.
+Updated December 10, 2026. Continue using **`codex/android-build-250-handoff`**.
 The filename and branch are retained so existing Android checkouts can pull the
-update. The previous handoff ended at build 260 (`b424711`).
+update. The previous handoff ended at build 274 (`c049d37`).
 
-Latest phone reference: **OOS 1.0.5 (274)**, installed and launched on the owner's
-iPhone. Builds 261–274 use paid Apple Elite access. The distributed TestFlight
-reference from this handoff is **259**, which uses explicit store-disconnected
-Elite testing. Builds 261–274 were installed locally. The owner confirmed the
-paid price slider worked on build 261. End-to-end purchase activation remains
-unverified.
+Latest phone reference is **OOS 1.0.5 (293)**, installed and launched on the
+owner's iPhone. It uses paid Apple Elite access. TestFlight build **259** is the
+earlier store-disconnected tester reference. The owner confirmed live speed
+sharing worked on their separate Android build.
 
-This handoff carries shared UI, rider feed changes and native reference code.
-The Android release still needs Google Play billing, AWS installation identity,
-native ride and sharing features, and device validation. See the
+This handoff carries the shared UI, rider feed and native reference source.
+The checked-in Android baseline still needs the native bridges listed below.
+Preserve any Android billing, sharing and backend implementation already
+present in the Android checkout when merging this branch. See the
 [build-234 handoff](android-build-192-handoff.md) for gauges, fonts, calibration
 and pig sightings.
 
-## Changes since phone build 260
+## Changes in builds 275–293
+
+- **Elite Settings** puts Map icon first, Username below it, then On the map.
+  A new Elite profile starts with both sharing switches on in a local setup
+  draft. Riders can turn either off independently and resume the draft after
+  reopening. The first username save commits the selected settings together,
+  with **Save and share** when map visibility is on. Presence still requires
+  an active ride. Existing profiles keep their saved choices.
+- **Profile icons** add Sports car, Truck, Cheese, Motorcycle and Dog. Their
+  artwork and display scales are shared across the picker, map and rider
+  cards. AWS reads use `iconSet=3`. Older clients get the Eye fallback for
+  icons they cannot draw. See migrations 005 and 006 for the backend allowlist.
+- **Shared speed** on iPhone uses the current location fix's speed, the same
+  sample the speedometer uses. Accept finite values from 0 through 150 m/s.
+  Keep the stricter accuracy filter for recorded peak speed, and keep the
+  independent sharing setting and persistent privacy holds. Confirm Android
+  publishes the same current reading its speedometer shows.
+- **Color Mode** applies the saved color at startup during native verification
+  when the last verified Elite expiry is still in the future. Changing colors
+  with active Elite access applies immediately. A confirmed inactive status
+  restores Default and keeps the saved selection for renewal. The local expiry
+  only controls appearance. Loaded map tiles pick up the current palette.
+- **Home and Start Ride** include the No Eyes / loading polish and a single
+  soft shimmer that moves with side tilt and forward/back pitch. Android uses
+  the static highlight until the native tilt bridge is available. Reduce
+  Motion suppresses the effect.
+- **AWS feed reference** includes the existing scheduled simulated riders.
+  This is independent of the local development-only dummy marker. See the
+  [backend notes](elite-backend.md#scheduled-simulated-riders--december-9-2026).
+  The handoff does not deploy a backend.
+
+## Builds 261–274 (historical)
 
 - **Rider map pins:** riders are visible at zoom **5 ≤ zoom < 11**. The feed splits
   wide views into bounded snapshots and preserves the existing expiry and stale
@@ -71,8 +101,7 @@ and pig sightings.
   handoff does not enable free testing or Google billing on Android.
 - **Elite Settings availability:** explicit membership-enabled builds include the
   menu and route even when membership preview is false. The native release check
-  rejects an Elite bundle missing the route. Save a username before visibility;
-  enable visibility before speed sharing.
+  rejects an Elite bundle missing the route. At the time, sharing had to be configured after saving a username.
 - **Purchase panel:** store-connected mode offers a monthly support-price slider
   using only available verified products, with no silent price substitution.
   Purchase remains tappable when cached product lookup is empty, and explicit
@@ -139,7 +168,7 @@ as a substitute. Preview mode does not implement Android billing or GPS.
 | Purchase panel | Elite starts at US $9.99/month with no trial. Use localized verified store pricing and grant the same access at each configured amount. Restore Purchases, Terms and Privacy align on one row where space permits. The first-visit panel waits for ready membership, shows once for Free users, and closes with Not now. Preserve `oos_elite_welcome_seen_v1` across upgrades, cache clearing and Reset preferences. |
 | Rider map markers | Other riders appear at zoom **5 ≤ zoom < 11**. Individual icons scale down on zoom-out. Overlapping riders use two individually outlined icons with a total count. Rider names appear in the card. Crossing a cutoff immediately clears markers, cards and the feed, including late callbacks. |
 | Rider cards | Open centered above the pin. Grouped cards scroll through each rider. Show the visible name and tappable Elite tag, optional speed, current-ride distance and duration. Keep units with values. Tap the map or the same pin to dismiss. `components/RiderLayer.tsx`. |
-| Rider data | Send and read current rider data every **10 seconds** while applicable; preserve expiry checks between reads. Distances/durations come directly from the active recorder, not saved history. Visibility and speed are separate opt-ins; defaults are off. |
+| Rider data | Send and read current rider data every **10 seconds** while applicable; preserve expiry checks between reads. Distances/durations come directly from the active recorder, not saved history. First-time Elite setup preselects visibility and speed in a local draft. Save and share commits the chosen settings with the username. Existing profiles retain both saved settings, and each switch can be changed independently. |
 | Rider identity | Duplicate display names, including case variants, are allowed. Existing validation still permits 1–20 letters, digits or underscores. Internal IDs/capabilities identify installations. No profile recovery/account system is requested. Restoring a subscription restores access, not the old profile. |
 | Retention | One latest position per rider, replaced on accepted updates; 45-second lease and minute cleanup. End Ride/hide/revocation removes presence. No route history upload. Private rider reads use `no-store`; do not put positions in a public CDN cache. |
 | Privacy cutoff | Zoom hiding is a display rule. Coordinates returned to eligible wider map views are still precise; do not describe this as anonymized/blurred location. |
@@ -219,7 +248,7 @@ before widening those platform checks.
 | --- | --- |
 | `OOSRideRecorder` | Summary-only `status()` and `history()`, on-demand `ride({id})`, explicit start/finish/delete, ten saved summaries/routes and lifetime stats. Match current TypeScript types and Swift history migrations. Keep parsing/route serialization off the main thread. |
 | Motion methods | `gForceStatus`, `leanStatus`, calibration, independent peak resets and configuration. Normalize Android sensor axes; retain 200 ms peak confirmation, fresh-reading limits and the `lateralReference: "load"` migration where applicable. Previous handoff and `docs/ride-motion.md` define gauges/calibration. |
-| Start Ride shimmer | The iPhone's `watchButtonTilt`/`clearButtonTilt` bridge reports screen-relative tilt on Home. Android shows the static CSS highlight until it has a sensor bridge. For motion parity, normalize both landscape orientations and respect foreground visibility and Reduce Motion. |
+| Start Ride shimmer | The iPhone's `watchButtonTilt`/`clearButtonTilt` bridge reports screen-relative `horizontal` tilt and `depth` from pitch on Home. Android shows the static CSS highlight until it has a sensor bridge. Normalize both landscape orientations and respect foreground visibility and Reduce Motion. |
 | `OOSLiveTracking` | Android ongoing aircraft notification with current distance/status, update time, exclusions and effective colors. Preserve stale observation timestamps, landing/expiry handling and unavailable-data behavior. ActivityKit/Dynamic Island/CarPlay are iPhone references, not Android functionality. |
 | Location/UI support | Equivalent shared location ownership, foreground-only map/preflight/police fixes, orientation/wake and permission handling. Wire native implementations before claiming support. |
 
@@ -246,7 +275,9 @@ when implementing target-SDK behavior. Do not copy iOS permission declarations.
 Implement `OOSRiderSharing` with native capability storage, ordered session
 requests, persistent privacy holds, ten-second presence updates and immediate
 stop/removal. Require an active ride, verified Elite entitlement and explicit
-visibility. Hide/speed-off must take effect locally before network completion
+visibility saved by the rider. Keep first-setup switches local until the
+username and selected sharing preferences are saved together. Hide/speed-off
+must take effect locally before network completion
 and stay off through offline/relaunch/retry. Route history must stay local.
 
 Implement `OOSRideShare.shareImage({base64})` using Android's share sheet,
@@ -286,7 +317,23 @@ supersede those behaviors. Do not reapply historical migrations to live data.
 
 ## Validation and Android release checklist
 
-### Build 274 handoff validation
+### Build 293 handoff validation
+
+Mobile TypeScript, 285 shared unit tests, 13 rider API and simulated-feed
+tests, and 18 AWS reference tests passed. The WebKit checks passed for
+first-time sharing and saved opt-outs, Elite display settings, the two-axis
+shimmer and rider markers. The rider-map checks also passed in Chromium.
+The AWS service reference bundles successfully with the existing CommonJS
+warning for the fallback path used outside Lambda.
+
+The normal Android web build and Capacitor sync passed. All 216 generated
+web files match their packaged copies, with 218 Android assets including
+Capacitor files. The package uses legacy transport and has membership,
+preview, the local dummy rider and tester activation disabled. Native Gradle
+and physical Android verification remain open. Build and test receipts are
+in `.local/android-handoff-293/` on the release Mac.
+
+### Previous build-274 validation (historical)
 
 Mobile TypeScript, 284 shared unit tests, 10 rider API tests, rider feed timing,
 WebKit and Chromium rider map checks, and the Apple paywall regression passed.
@@ -348,9 +395,11 @@ Before releasing the Android update:
 - Exercise Free/Elite/expiry/renewal and saved-setting restoration, first-open
   panel/no-repeat/reset/cache clearing, purchase cancellation/pending, restore,
   refund/revocation and offline recovery on Play test installations.
-- Test duplicate names, hidden IDs, no dummy rider, no map name labels,
-  centered/scaled icons, both zoom boundaries, stale request rejection,
-  ten-second reads/uploads, speed opt-out and position removal/expiry.
+- Test first-time sharing defaults, saving both switches independently, and
+  preserving existing off settings across upgrades. Test duplicate names,
+  no development dummy marker, centered icons, older icon fallback, zoom
+  cutoffs, stale request rejection, ten-second updates, shared MPH parity,
+  speed opt-out and position removal/expiry.
 - Trace background GPS for all four ride/Live Tracking combinations, both
   stopping orders, app background/lock, permission loss, process recreation,
   notification/widget taps and offline stop. No third GPS owner is allowed.
